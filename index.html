@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Gameparty</title>
+<meta name="claude:search" content="Gameparty é uma plataforma para criar e jogar jogos 2D no navegador. A pessoa descreve um jogo para o Claude criar ou programa em JavaScript no estúdio, testa, publica e joga os jogos dos outros, com curtidas, recordes, amigos, salas online e tela cheia. Inclui o Comila, jogo 3D de macacos contra um gorila. Visual de festa com bandeirinhas e um fliperama. Parecido com um estúdio de jogos, arcade, game maker ou Scratch.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="codemirror/codemirror.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header id="topo">
+  <a href="#inicio" class="marca">Gameparty</a>
+  <nav>
+    <a href="#inicio" data-nav="inicio">Jogar</a>
+    <a href="#meus-jogos" data-nav="meus-jogos">Meus jogos</a>
+    <a href="#amigos" data-nav="amigos" id="nav-amigos">Amigos</a>
+    <button id="btn-config">Configurações</button>
+    <button id="btn-novo" class="cheio">Criar jogo</button>
+  </nav>
+</header>
+
+<main id="v-inicio">
+  <section class="capa">
+    <div id="varal" aria-hidden="true"></div>
+    <div class="capa-dentro">
+      <div class="convite">
+        <h1>Invente um jogo e chame todo mundo para jogar</h1>
+        <form id="f-ideia">
+          <label for="ideia">Conte sua ideia e o Claude programa</label>
+          <textarea id="ideia" rows="3" maxlength="2000" placeholder="Um gato astronauta que pula de planeta em planeta pegando peixes"></textarea>
+          <div class="linha">
+            <button class="cheio">Criar com o Claude</button>
+            <button type="button" id="btn-programar">Programar eu mesmo</button>
+          </div>
+        </form>
+      </div>
+      <svg id="fliperama" viewBox="0 0 420 470" role="img" aria-label="Fliperama com um jogo de balão na tela">
+        <path d="M58 470 V120 L92 18 H328 L362 120 V470Z" fill="#1f3fd6"/>
+        <path d="M328 18 L362 120 V470 H336 V122 L306 18Z" fill="#162fa8"/>
+        <path d="M96 30 H304 L322 92 H78Z" fill="#ffd23f"/>
+        <path d="M78 92 H322 L324 100 H76Z" fill="#d99a10"/>
+        <text x="200" y="74" text-anchor="middle" font-family="'Bagel Fat One',sans-serif" font-size="36" fill="#c22c1b">Gameparty</text>
+        <path d="M80 112 H320 V300 H80Z" fill="#1d1a26"/>
+        <svg x="92" y="122" width="216" height="166" viewBox="0 0 216 166">
+          <rect width="216" height="166" fill="#ffb487"/><circle cx="160" cy="64" r="32" fill="#ffe3b8"/>
+          <path d="M-10 136 Q40 70 90 112 T230 90 V166 H-10Z" fill="#e98a6c"/><path d="M0 142 Q70 96 130 130 T230 120 V166 H0Z" fill="#cf6350"/>
+          <rect y="136" width="216" height="30" fill="#8d3a3f"/>
+          <g fill="#1f7a52"><rect x="146" y="98" width="12" height="38" rx="6"/><rect x="136" y="108" width="8" height="14" rx="4"/><rect x="138" y="117" width="12" height="6"/><rect x="160" y="104" width="8" height="14" rx="4"/><rect x="154" y="113" width="12" height="6"/></g>
+          <g class="pula"><path d="M66 76 q-8 12 0 24" stroke="#fff" stroke-width="2" fill="none"/><circle cx="66" cy="58" r="20" fill="#c22c1b"/><circle cx="67" cy="56" r="18" fill="#f0503a"/><circle cx="75" cy="47" r="4" fill="#ffb3a4"/><circle cx="66" cy="58" r="3" fill="#1d1a26"/><circle cx="78" cy="58" r="3" fill="#1d1a26"/></g>
+          <path d="M112 34 l4 9 10 1 -8 7 3 10 -9 -6 -9 6 3 -10 -8 -7 10 -1z" fill="#fff2a8"/>
+        </svg>
+        <path d="M80 112 H320 L308 122 H92Z" fill="#000" opacity=".45"/>
+        <path d="M40 336 L76 300 H324 L372 336 V366 H40Z" fill="#ff8fb1"/><path d="M40 336 H372 V366 H40Z" fill="#d9567f"/>
+        <ellipse cx="130" cy="323" rx="20" ry="7" fill="#b53c65"/><path d="M127 322 L120 284" stroke="#1d1a26" stroke-width="7" stroke-linecap="round"/><circle cx="119" cy="278" r="14" fill="#e8402a"/><circle cx="114" cy="273" r="4" fill="#ffb3a4"/>
+        <g><ellipse cx="226" cy="324" rx="16" ry="8" fill="#b88000"/><ellipse cx="226" cy="319" rx="16" ry="8" fill="#ffd23f"/><ellipse cx="270" cy="316" rx="16" ry="8" fill="#1a6b3c"/><ellipse cx="270" cy="311" rx="16" ry="8" fill="#38b765"/></g>
+        <path d="M58 366 H362 V380 H58Z" fill="#12268a"/>
+        <rect x="150" y="402" width="100" height="68" rx="6" fill="#12268a"/><rect x="176" y="418" width="10" height="26" rx="3" fill="#ffd23f"/><rect x="214" y="418" width="10" height="26" rx="3" fill="#ffd23f"/>
+      </svg>
+    </div>
+  </section>
+  <section class="faixa">
+    <div class="titulo-lista">
+      <h2>Jogos da festa</h2>
+      <input id="busca" type="search" placeholder="Buscar jogo ou autor" aria-label="Buscar jogo ou autor">
+      <select id="ordem" aria-label="Ordenar">
+        <option value="novos">Mais novos</option><option value="curtidos">Mais curtidos</option><option value="jogados">Mais jogados</option>
+      </select>
+    </div>
+    <p id="aviso-db" class="aviso" hidden></p>
+    <div id="grade" class="grade"></div>
+  </section>
+</main>
+
+<main id="v-meus" class="faixa" hidden>
+  <div class="titulo-lista"><h1>Meus jogos</h1><button id="btn-importar">Abrir código de jogo</button></div>
+  <div id="meus" class="grade"></div>
+  <p id="numero" class="miudo"></p>
+</main>
+
+<main id="v-amigos" class="faixa" hidden>
+  <div class="titulo-lista"><h1>Amigos</h1></div>
+  <p id="a-aviso" class="aviso"></p>
+  <div id="a-tudo" hidden>
+    <section id="a-pedidos"><h2>Pedidos</h2><div id="a-pedidos-lista"></div></section>
+    <section><h2>Seus amigos</h2><div id="a-lista"></div>
+      <p class="miudo">Quando o amigo está em uma sala online, você entra direto nela, sem digitar código.</p>
+      <label class="marcar"><input type="checkbox" id="a-visivel"><span>Mostrar aos meus amigos onde estou jogando</span></label></section>
+    <section><h2>Adicionar amigos</h2><input id="a-busca" type="search" placeholder="Buscar apelido ou tag" aria-label="Buscar apelido ou tag"><div id="a-outros"></div></section>
+  </div>
+</main>
+
+<main id="v-jogo" class="faixa" hidden></main>
+
+<main id="v-estudio" hidden>
+  <div class="barra">
+    <input id="e-titulo" aria-label="Nome do jogo" maxlength="60" placeholder="Nome do jogo">
+    <span id="e-salvo" role="status"></span>
+    <button id="e-controles">Controles</button>
+    <button id="e-rodar">Rodar</button>
+    <button id="e-publicar" class="cheio">Publicar</button>
+  </div>
+  <div class="oficina">
+    <section class="lado">
+      <div class="abas" role="tablist">
+        <button role="tab" data-aba="claude">Claude</button><button role="tab" data-aba="codigo">Código</button><button role="tab" data-aba="comandos">Comandos</button>
+      </div>
+      <div id="aba-claude" class="aba">
+        <div id="conversa" aria-live="polite"></div>
+        <form id="f-pedido">
+          <textarea id="pedido" rows="3" maxlength="4000" aria-label="Pedido para o Claude"></textarea>
+          <div class="linha">
+            <button class="cheio" id="p-enviar">Pedir ao Claude</button>
+            <button type="button" id="p-parar" hidden>Parar</button>
+            <button type="button" id="p-desfazer" hidden>Desfazer mudança</button>
+            <button type="button" id="p-copiar" hidden>Copiar pedido</button>
+            <button type="button" id="p-colar" hidden>Colar resposta</button>
+          </div>
+        </form>
+      </div>
+      <div id="aba-codigo" class="aba" hidden><textarea id="editor" spellcheck="false" aria-label="Código do jogo"></textarea></div>
+      <div id="aba-comandos" class="aba" hidden></div>
+    </section>
+    <section class="palco-lado">
+      <div id="e-palco"></div>
+      <div id="e-erro" class="erro" hidden><p></p><button id="e-consertar">Pedir para o Claude consertar</button></div>
+      <pre id="e-log" hidden></pre>
+    </section>
+  </div>
+</main>
+
+<dialog id="dlg"><form method="dialog" id="dlg-corpo"></form></dialog>
+<div id="recado" role="status"></div>
+<footer>Os jogos criados aqui rodam isolados, sem acesso à sua conta nem à internet.</footer>
+
+<script src="codemirror/codemirror.js"></script>
+<script src="codemirror/javascript.js"></script>
+<script src="codemirror/closebrackets.js"></script>
+<script src="codemirror/matchbrackets.js"></script>
+<script src="motor.js"></script>
+<script src="jogos.js"></script>
+<script src="config.js"></script>
+<script src="nuvem.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

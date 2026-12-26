@@ -1,0 +1,11 @@
+#!/bin/sh
+# Monta em $1 os arquivos da página do Gameparty no claude.ai. A cópia do Comila que vai nela
+# ganha uma linha a mais: carrega ponte.js, que liga o jogo à sala online aberta pela página.
+set -e
+cd "$(dirname "$0")"
+mkdir -p "$1/comila"
+cp -r index.html estilo.css app.js motor.js jogos.js config.js nuvem.js capas codemirror "$1/"
+cp comila/*.js ponte.js "$1/comila/"
+rm "$1/comila/trystero.min.js"
+sed 's|<script src="three.min.js">|<script src="ponte.js"></script>&|' comila/index.html > "$1/comila/index.html"
+grep -q ponte.js "$1/comila/index.html"
