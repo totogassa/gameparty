@@ -26,6 +26,11 @@ Em **Meus jogos**, **Editar jogo** abre o estúdio; o que muda ali só vai para 
 **Nome e capa** vale na hora, também no jogo publicado, sem mexer no código. O autor também tem o botão
 **Editar jogo** na página do próprio jogo.
 
+## Mandar um jogo
+
+**Mandar jogo**, em **Meus jogos**, gera um arquivo `.txt` com o jogo inteiro, ou um texto curto para colar em uma
+mensagem. Quem recebe usa **Abrir jogo recebido**. Funciona sem Firebase.
+
 ## Controles de cada jogo
 
 No estúdio, **Controles** deixa o dono do jogo escolher as teclas do computador, joystick, setas ou só o toque

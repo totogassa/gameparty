@@ -178,7 +178,7 @@ async function conectar() {
       db.doc('donos/' + eu).get().then(s => { dono = s.exists; }).catch(() => {});
       $('numero').textContent = 'Seu número nesta festa: ' + eu;
     }
-  } else return avisoDb('Você está vendo a versão sem servidor: os jogos que criar ficam neste navegador. Para passar um jogo adiante, use Copiar código do jogo.');
+  } else return avisoDb('Você está vendo a versão sem servidor: os jogos que criar ficam neste navegador. Para passar um jogo adiante, use Mandar jogo, em Meus jogos.');
   const espera = setTimeout(() => avisoDb('Os jogos publicados estão demorando para carregar. Os da casa já funcionam.'), 10000);
   const falhou = () => { clearTimeout(espera); conectando = false; avisoDb('Não deu para carregar os jogos publicados agora. Os da casa continuam funcionando.'); };
   const ouvir = (nome, guardarEm) => db.collection(nome).onSnapshot(s => {
@@ -417,7 +417,7 @@ function atualizarListas() {
   // Publicados em outro aparelho e sem rascunho aqui.
   const soPub = catalogo().filter(g => g.uid === eu && !rascunhos[g.id]);
   trocar($('meus'), meus.map(r => `<div class="cartao">${fotoHtml({ title: r.title, cover: capaValida(r.cover) })}<strong>${esc(r.title || 'Sem nome')}</strong><span class="miudo">${!pub.has(r.id) ? 'Rascunho' : r.pub && r.pub !== marcaDe(r) ? 'Publicado. Suas últimas mudanças no jogo ainda não foram publicadas' : 'Publicado'}</span>
-    <div class="linha">${botoes(r.id)}${pub.has(r.id) ? `<button data-ver="${esc(r.id)}">Jogar</button>` : ''}<button data-codigo="${esc(r.id)}">Copiar código do jogo</button><button data-apagar="${esc(r.id)}">Apagar</button></div></div>`).join('')
+    <div class="linha">${botoes(r.id)}${pub.has(r.id) ? `<button data-ver="${esc(r.id)}">Jogar</button>` : ''}<button data-codigo="${esc(r.id)}">Mandar jogo</button><button data-apagar="${esc(r.id)}">Apagar</button></div></div>`).join('')
     + soPub.map(g => `<div class="cartao">${fotoHtml(g)}<strong>${esc(g.title)}</strong><span class="miudo">Publicado</span><div class="linha">${botoes(g.id)}<button data-ver="${g.id}">Jogar</button></div></div>`).join('')
     || '<div class="vazio"><h2>Seu primeiro jogo começa aqui</h2><p>Descreva uma ideia para o Claude ou escreva o código você mesmo.</p><button class="cheio" data-novo>Criar jogo</button></div>');
   if (vista === 'jogo') atualizarJogo();
@@ -432,7 +432,7 @@ $('meus').onclick = async e => {
   if (d.editar) return editarJogo(d.editar);
   if (d.dados) return editarDados(d.dados);
   if (d.ver) { location.hash = 'jogo-' + d.ver; return; }
-  if (d.codigo) return copiarJogo(rascunhos[d.codigo]);
+  if (d.codigo) return mandarJogo(rascunhos[d.codigo]);
   if (d.apagar) {
     const r = rascunhos[d.apagar], publicado = (estantes[eu]?.items || []).some(g => g.id === d.apagar);
     dialogo(`<h2>Apagar ${esc(r.title || 'este jogo')}?</h2><p>${publicado ? 'Ele também sai da festa e ninguém mais poderá jogar.' : 'O código será perdido.'}</p><div class="linha"><button class="cheio" value="ok">Apagar jogo</button><button value="cancelar">Cancelar</button></div>`, async () => {
@@ -514,23 +514,65 @@ async function despublicar(uid, id) {
   await db.doc(`games/${uid}/code/${id}`).delete();
 }
 
-// Código de jogo: um texto único para mandar por mensagem e abrir em outro Gameparty.
-const PREFIXO = 'GAMEPARTY1:';
-function copiarJogo(r) {
-  const b = new TextEncoder().encode(JSON.stringify({ title: r.title, desc: r.desc, controls: r.controls, code: r.code, cover: r.cover, ctl: ctlValido(r.ctl), nick: apelido }));
-  let s = ''; b.forEach(c => { s += String.fromCharCode(c); });
-  copiar(PREFIXO + btoa(s), 'Código copiado. Quem receber abre em Meus jogos.');
+// ---------- mandar um jogo ----------
+// O jogo vira um texto GAMEPARTY2:<gzip em base64>:FIM. Vai em arquivo, com a capa, ou copiado, sem ela, para ficar curto.
+// GAMEPARTY1, sem compressão, é o formato antigo e continua abrindo.
+const paraBase64 = b => { let s = ''; b.forEach(c => { s += String.fromCharCode(c); }); return btoa(s); };
+const passar = async (b, fluxo) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(fluxo)).arrayBuffer());
+async function empacotar(r, comCapa) {
+  const b = new TextEncoder().encode(JSON.stringify({ title: r.title, desc: r.desc, controls: r.controls, code: r.code, cover: comCapa ? r.cover : null, ctl: ctlValido(r.ctl), nick: apelido }));
+  return window.CompressionStream ? 'GAMEPARTY2:' + paraBase64(await passar(b, new CompressionStream('gzip'))) + ':FIM' : 'GAMEPARTY1:' + paraBase64(b);
 }
-$('btn-importar').onclick = () => dialogo('<h2>Abrir código de jogo</h2><label>Cole aqui o código que recebeu<textarea id="d-codigo" rows="5"></textarea></label><p id="d-erro" role="alert"></p><div class="linha"><button class="cheio" value="ok">Abrir no estúdio</button><button value="cancelar">Cancelar</button></div>', () => {
-  try {
-    const t = $('d-codigo').value.trim(); if (!t.startsWith(PREFIXO)) throw 0;
-    const j = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.slice(PREFIXO.length).replace(/\s/g, '')), c => c.charCodeAt(0))));
-    if (typeof j.code !== 'string') throw 0;
-    const id = novoId();
-    salvarRascunho({ id, title: txt(j.title, 60), desc: txt(j.desc, 300), controls: txt(j.controls, 300), code: j.code.slice(0, 200000), cover: capaValida(j.cover), ctl: ctlValido(j.ctl), from: j.nick ? 'Feito por ' + txt(j.nick, 24) : '', chat: [] });
-    fechar(); abrirRascunho(id);
-  } catch (_) { $('d-erro').textContent = 'Esse código está incompleto. Copie tudo, começando por ' + PREFIXO; }
-});
+// Aceita recado antes e depois, aspas e quebras de linha que os aplicativos de mensagem colocam.
+async function desempacotar(t) {
+  const m = t.match(/GAMEPARTY([12]):([\s\S]*)/);
+  if (!m) throw new Error('Não achei um jogo aqui. O texto certo tem GAMEPARTY no começo.');
+  const cortado = new Error('Chegou só um pedaço do jogo. Peça para mandarem de novo, como arquivo.');
+  const ler = async b64 => {
+    let b = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    if (m[1] === '2') b = await passar(b, new DecompressionStream('gzip'));
+    const j = JSON.parse(new TextDecoder().decode(b)); if (typeof j.code !== 'string') throw 0; return j;
+  };
+  const fim = m[2].indexOf(':FIM');
+  if (m[1] === '2' && fim < 0) throw cortado;
+  const corpo = fim < 0 ? m[2] : m[2].slice(0, fim), limpo = corpo.replace(/[^A-Za-z0-9+/=]/g, '');
+  for (const c of [limpo, limpo.replace(/(=+).*$/, '$1'), corpo.trim().split(/[^A-Za-z0-9+/=]/)[0]]) try { return await ler(c); } catch (_) { /* tenta o próximo jeito */ }
+  throw cortado;
+}
+const nomeDoArquivo = r => (r.title || 'jogo').normalize('NFD').replace(/[^\w ]/g, '').trim().replace(/\s+/g, '-').slice(0, 40).toLowerCase() + '-gameparty.txt';
+async function mandarJogo(r, motivo = '') {
+  // Tudo pronto antes do toque: o navegador só deixa compartilhar e copiar logo depois dele.
+  const [inteiro, curto, salvarNoClaude] = await Promise.all([empacotar(r, true), empacotar(r, false), noClaude ? limiteDeTempo(window.claude.use('downloads'), 3000).catch(() => null) : null]);
+  const arquivo = new File([inteiro], nomeDoArquivo(r).replace(/^-/, 'jogo-'), { type: 'text/plain' });
+  const compartilha = !noClaude && !!navigator.canShare?.({ files: [arquivo] }), temArquivo = !noClaude || !!salvarNoClaude;
+  dialogo(`<h2>Mandar o jogo</h2>${motivo ? `<p>${motivo}</p>` : ''}<p>${temArquivo ? (compartilha ? 'Escolha para quem mandar o arquivo do jogo.' : 'Salve o arquivo do jogo e mande como documento, pelo WhatsApp ou por e-mail.') : 'Copie o jogo e cole em uma mensagem.'} Quem receber abre no Gameparty, em <b>Meus jogos</b>, no botão <b>Abrir jogo recebido</b>.</p>
+    <p id="d-erro" role="alert"></p><div class="linha">${temArquivo ? `<button type="button" class="cheio" id="d-arquivo">${compartilha ? 'Mandar arquivo' : 'Salvar arquivo'}</button>` : ''}<button type="button" id="d-copiar">Copiar como texto</button><button value="cancelar">Fechar</button></div>`);
+  $('d-copiar').onclick = () => { fechar(); copiar(curto, 'Jogo copiado. Cole em uma mensagem.'); };
+  if (temArquivo) $('d-arquivo').onclick = async () => {
+    const erro = m => { if ($('d-erro')) $('d-erro').textContent = m; };
+    erro('');
+    try {
+      if (compartilha) { await navigator.share({ files: [arquivo], title: r.title || 'Jogo' }); fechar(); recado('Jogo enviado.'); return; }
+      if (noClaude) await salvarNoClaude.save({ filename: arquivo.name, data: inteiro });
+      else { const a = document.createElement('a'); a.href = URL.createObjectURL(arquivo); a.download = arquivo.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+      fechar(); recado('Arquivo salvo. Agora é só mandar como documento.');
+    } catch (e) {
+      if (e?.name === 'AbortError' || e?.code === 'declined') return;
+      erro('Este aplicativo não deixou mandar o arquivo. Use Copiar como texto.');
+    }
+  };
+}
+$('btn-importar').onclick = () => {
+  const abrir = async t => {
+    try {
+      const j = await desempacotar(t), id = novoId();
+      salvarRascunho({ id, title: txt(j.title, 60), desc: txt(j.desc, 300), controls: txt(j.controls, 300), code: j.code.slice(0, 200000), cover: capaValida(j.cover), ctl: ctlValido(j.ctl), from: j.nick ? 'Feito por ' + txt(j.nick, 24) : '', chat: [] });
+      fechar(); abrirRascunho(id);
+    } catch (e) { if ($('d-erro')) $('d-erro').textContent = e?.message || 'Não deu para abrir esse jogo.'; }
+  };
+  dialogo('<h2>Abrir jogo recebido</h2><label>Escolha o arquivo do jogo<input type="file" id="d-jogo" accept=".txt,text/plain"></label><label>Ou cole o texto que recebeu<textarea id="d-codigo" rows="4"></textarea></label><p id="d-erro" role="alert"></p><div class="linha"><button class="cheio" value="ok">Abrir jogo</button><button value="cancelar">Cancelar</button></div>', () => abrir($('d-codigo').value));
+  $('d-jogo').onchange = async e => { const a = e.target.files[0]; if (!a) return; if (a.size > 2e6) { $('d-erro').textContent = 'Esse arquivo é grande demais para ser um jogo.'; return; } abrir(await a.text()); };
+};
 
 // ---------- página do jogo ----------
 let palcoJogo = null, jogo = null;
@@ -1096,7 +1138,7 @@ $('e-publicar').onclick = async () => {
   if (!capa && !r.cover) return recado('Rode o jogo primeiro: a imagem dele vira a capa.');
   if (capa && !(r.capaMinha && r.cover)) r.cover = capa;
   salvarRascunho(r);
-  if (!db || !eu || !podeGravar) return dialogo(`<h2>Mandar o jogo</h2><p>${db && noClaude ? 'Sua conta pode jogar aqui, mas só quem o dono da página convidou como editor publica.' : 'Aqui não há conexão com a festa para publicar.'} Copie o código do jogo e mande para um amigo ou para o dono da página: ele abre em Meus jogos e pode publicar.</p><div class="linha"><button class="cheio" value="ok">Copiar código do jogo</button><button value="cancelar">Fechar</button></div>`, () => { fechar(); copiarJogo(r); });
+  if (!db || !eu || !podeGravar) return mandarJogo(r, db && noClaude ? 'Sua conta pode jogar aqui, mas só quem o dono da página convidou como editor publica.' : 'Aqui não há conexão com a festa para publicar. Seu jogo está salvo neste aparelho.');
   const ja = (estantes[eu]?.items || []).some(g => g.id === r.id);
   dialogo(`<h2>${ja ? 'Atualizar o jogo' : 'Publicar na festa'}</h2><span class="foto"><img src="${esc(r.cover)}" alt="Capa do jogo"></span>
     <label>Nome do jogo<input id="d-titulo" maxlength="60" required value="${esc(r.title)}"></label>
@@ -1121,7 +1163,7 @@ $('e-publicar').onclick = async () => {
     } catch (e) {
       b.disabled = false; b.textContent = 'Tentar de novo';
       if (e?.code === 'invalid_argument') podeGravar = false;
-      $('d-erro').textContent = e?.cheio ? 'Sua estante está cheia. Apague um jogo antigo para publicar este.' : e?.code === 'quota_exceeded' ? 'O espaço da festa acabou. O dono da página precisa retirar alguns jogos.' : e?.code === 'invalid_argument' ? 'Sua conta não pode publicar aqui. Use Copiar código do jogo, em Meus jogos.' : 'Não deu para publicar agora. Seu jogo está salvo.';
+      $('d-erro').textContent = e?.cheio ? 'Sua estante está cheia. Apague um jogo antigo para publicar este.' : e?.code === 'quota_exceeded' ? 'O espaço da festa acabou. O dono da página precisa retirar alguns jogos.' : e?.code === 'invalid_argument' ? 'Sua conta não pode publicar aqui. Use Mandar jogo, em Meus jogos.' : 'Não deu para publicar agora. Seu jogo está salvo.';
     }
   });
 };
