@@ -99,6 +99,7 @@
     <input id="e-titulo" aria-label="Nome do jogo" maxlength="60" placeholder="Nome do jogo">
     <span id="e-salvo" role="status"></span>
     <button id="e-montar" hidden>Mudar peças</button>
+    <button id="e-desenhos">Desenhos</button>
     <button id="e-controles">Controles</button>
     <button id="e-rodar">Rodar</button>
     <button id="e-publicar" class="cheio">Publicar</button>
@@ -133,6 +134,7 @@
 </main>
 
 <dialog id="dlg"><form method="dialog" id="dlg-corpo"></form></dialog>
+<dialog id="dlg-desenho"><form method="dialog" class="desenho"></form></dialog>
 <div id="recado" role="status"></div>
 <footer>Os jogos criados aqui rodam isolados, sem acesso à sua conta nem à internet.</footer>
 
@@ -142,6 +144,7 @@
 <script src="codemirror/matchbrackets.js"></script>
 <script src="motor.js"></script>
 <script src="jogos.js"></script>
+<script src="desenho.js"></script>
 <script src="montar.js"></script>
 <script src="config.js"></script>
 <script src="nuvem.js"></script>

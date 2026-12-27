@@ -923,8 +923,6 @@ function escolherComo() {
   $('d-claude').onclick = () => { fechar(); abrirNovo(); };
   $('d-programar').onclick = () => { fechar(); abrirNovo(MODELO, 'codigo'); };
 }
-const CORES_PIXEL = { P: '#1d1a26', B: '#ffffff', V: '#e8402a', R: '#ff8fb1', L: '#ff8a1f', A: '#ffd23f', G: '#2fa84f', C: '#7ad3f0', Z: '#1f3fd6', M: '#7a4526', N: '#f3c79b', K: '#8b8794', X: '#7b3fc4' };
-const pixelSvg = l => `<svg viewBox="0 0 ${l[0].length} ${l.length}" shape-rendering="crispEdges" aria-hidden="true">${l.map((s, y) => [...s].map((c, x) => CORES_PIXEL[c] ? `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${CORES_PIXEL[c]}"/>` : '').join('')).join('')}</svg>`;
 const cenaSvg = c => `<svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" rx="5" fill="${c.ceu}"/><circle cx="46" cy="11" r="6" fill="${c.astro}"/><path d="M0 32Q14 12 30 26T60 20V34H0Z" fill="${c.longe}"/><path d="M0 34Q20 20 36 30T60 28V36H0Z" fill="${c.perto}"/><path d="M0 33H60V35a5 5 0 0 1-5 5H5a5 5 0 0 1-5-5Z" fill="${c.chao}"/><path d="M0 32H60V34H0Z" fill="${c.grama}"/></svg>`;
 // Sem "r", cria um jogo; com ele, troca as peças de um jogo montado aqui.
 function abrirMontar(r) {
@@ -932,14 +930,15 @@ function abrirMontar(r) {
   if (!r) for (const p of ['heroi', 'item', 'inimigo', 'cena']) e[p] = sorte(Object.keys(PECAS[p]));
   const mexido = r && lerCodigo() !== montarJogo(r.montar).code;
   const grupo = (nome, titulo, opcoes) => `<fieldset class="escolhas pecas"><legend>${titulo}</legend>${opcoes.map(([v, n, d]) => `<label><input type="radio" name="${nome}" value="${v}"${e[nome] === v ? ' checked' : ''}>${d}<span>${n}</span></label>`).join('')}</fieldset>`;
-  const arte = p => Object.entries(PECAS[p]).map(([v, [n, l]]) => [v, n, pixelSvg(l)]);
+  const artes = { ...e.arte }, arte = p => [...Object.entries(PECAS[p]).map(([v, [n, l]]) => [v, n, pixelSvg(l)]), ['meu', 'Meu desenho', artes[p] ? pixelSvg(artes[p]) : '']];
+  const desenhar = p => `<button type="button" class="desenhar" data-desenhar="${p}"></button>`;
   dialogo(`<h2>${r ? 'Mudar as peças' : 'Montar um jogo'}</h2>${mexido ? '<p class="aviso">Você ou o Claude mudaram o código deste jogo. Se trocar as peças, essas mudanças se perdem.</p>' : ''}
     ${grupo('tipo', 'Que jogo é?', Object.entries(TIPOS_DE_JOGO).map(([v, [n, d]]) => [v, n, `<span class="miudo">${d}</span>`])).replace('pecas', 'pecas tipos')}
-    ${grupo('heroi', 'Quem é o personagem?', arte('heroi'))}${grupo('item', 'O que ele pega?', arte('item'))}${grupo('inimigo', 'De quem ele foge?', arte('inimigo'))}
+    ${grupo('heroi', 'Quem é o personagem?', arte('heroi'))}${desenhar('heroi')}${grupo('item', 'O que ele pega?', arte('item'))}${desenhar('item')}${grupo('inimigo', 'De quem ele foge?', arte('inimigo'))}${desenhar('inimigo')}
     ${grupo('cena', 'Onde acontece?', Object.entries(PECAS.cena).map(([v, [n, c]]) => [v, n, cenaSvg(c)]))}${grupo('dificuldade', 'Dificuldade', Object.entries(PECAS.dificuldade).map(([v, [n]]) => [v, n, '']))}
     ${r ? '' : '<label>Nome do jogo, se quiser<input id="d-titulo" maxlength="60" autocomplete="off"></label>'}
     <div class="linha fim-montar"><button class="cheio" value="ok">${r ? 'Trocar peças' : 'Criar jogo'}</button><button type="button" id="d-sorte">Sortear</button><button value="cancelar" formnovalidate>Cancelar</button></div>`, f => {
-    const escolha = escolhasValidas(Object.fromEntries(new FormData(f))), novo = montarJogo(escolha), nome = $('d-titulo')?.value.trim();
+    const escolha = escolhasValidas({ ...Object.fromEntries(new FormData(f)), arte: artes }), novo = montarJogo(escolha), nome = $('d-titulo')?.value.trim();
     fechar();
     if (r) {
       const velho = montarJogo(r.montar);
@@ -954,8 +953,39 @@ function abrirMontar(r) {
     abrirRascunho(id); if (naOficina) jogar();
   });
   $('dlg').scrollTop = 0;
-  $('d-sorte').onclick = () => $('dlg-corpo').querySelectorAll('.pecas').forEach(g => { if (g.querySelector('[name=dificuldade]')) return; sorte([...g.querySelectorAll('input')]).checked = true; });
+  const TITULOS = { heroi: 'Desenhe o personagem', item: 'Desenhe o que ele pega', inimigo: 'Desenhe de quem ele foge' };
+  $('dlg-corpo').querySelectorAll('[data-desenhar]').forEach(b => {
+    const p = b.dataset.desenhar, meu = $('dlg-corpo').querySelector(`[name=${p}][value=meu]`), caixa = meu.closest('label');
+    const ver = () => { caixa.hidden = !artes[p]; b.textContent = artes[p] ? 'Mudar meu desenho' : 'Desenhar o meu'; };
+    ver();
+    b.onclick = () => {
+      // Começa do meu desenho ou do que está escolhido; Limpar tudo deixa a folha em branco.
+      const v = $('dlg-corpo').querySelector(`[name=${p}]:checked`).value;
+      abrirDesenho(TITULOS[p], artes[p] || PECAS[p][v][1], l => { artes[p] = l; caixa.querySelector('svg')?.remove(); meu.insertAdjacentHTML('afterend', pixelSvg(l)); meu.checked = true; ver(); });
+    };
+  });
+  $('d-sorte').onclick = () => $('dlg-corpo').querySelectorAll('.pecas').forEach(g => { if (g.querySelector('[name=dificuldade]')) return; sorte([...g.querySelectorAll('input:not([value=meu])')]).checked = true; });
 }
+// Desenhos em pixel do jogo aberto, qualquer que seja o jeito como ele foi feito.
+const NOMES_DESENHO = { HEROI: ['heroi', 'Personagem'], ITEM: ['item', 'O que ele pega'], INIMIGO: ['inimigo', 'De quem ele foge'], VIDA: ['', 'Vida'] };
+$('e-desenhos').onclick = () => {
+  if (!atual || pedindo) return;
+  salvarJa();
+  const r = atual, l = desenhosDoCodigo(r.code), nome = d => r.montar && NOMES_DESENHO[d.nome]?.[1] || d.nome || 'Desenho';
+  if (!l.length) return dialogo('<h2>Desenhos do jogo</h2><p>Este jogo não tem desenhos em quadradinhos para mudar. Os jogos feitos em <b>Montar sem IA</b> têm. Nos outros, peça ao Claude para fazer os personagens com <b>pixel()</b>.</p><div class="linha"><button class="cheio">Entendi</button></div>');
+  dialogo(`<h2>Desenhos do jogo</h2><p>Toque em um para mudar.</p><div class="desenhos">${l.map((d, i) => `<button type="button" data-i="${i}">${pixelSvg(d.linhas)}<span>${esc(nome(d))}</span></button>`).join('')}</div><div class="linha"><button>Fechar</button></div>`);
+  $('dlg-corpo').querySelectorAll('[data-i]').forEach(b => { b.onclick = () => {
+    const d = l[b.dataset.i], peca = r.montar && NOMES_DESENHO[d.nome]?.[0];
+    abrirDesenho(nome(d), d.linhas, novo => {
+      if (atual !== r) return;
+      // Em jogo montado, o desenho vira a peça escolhida; assim ele continua lá ao mudar as outras.
+      const inteiro = peca && r.code === montarJogo(r.montar).code;
+      if (inteiro) { r.montar = escolhasValidas({ ...r.montar, [peca]: 'meu', arte: { ...r.montar.arte, [peca]: novo } }); porCodigo(montarJogo(r.montar).code); }
+      else porCodigo(r.code.slice(0, d.inicio) + escreverDesenho(novo) + r.code.slice(d.fim));
+      fechar(); rodar(); recado('Desenho salvo.');
+    });
+  }; });
+};
 $('e-montar').onclick = () => { if (atual?.montar && !pedindo) abrirMontar(atual); };
 function abrirRascunho(id, aba) {
   if (pedindo) pedindo.abort();
@@ -1106,7 +1136,7 @@ function mostrarConversa(andamento) {
   c.innerHTML = l.join(''); c.scrollTop = c.scrollHeight;
   $('pedido').placeholder = atual.novo ? 'Um sapo que atravessa o rio pulando em vitórias-régias' : 'Deixe mais rápido e coloque um chefão';
   $('p-desfazer').hidden = !desfazer.length || !!pedindo;
-  $('p-parar').hidden = !pedindo; $('p-enviar').disabled = $('e-rodar').disabled = $('e-montar').disabled = $('e-controles').disabled = $('e-publicar').disabled = !!pedindo;
+  $('p-parar').hidden = !pedindo; $('p-enviar').disabled = $('e-rodar').disabled = $('e-montar').disabled = $('e-desenhos').disabled = $('e-controles').disabled = $('e-publicar').disabled = !!pedindo;
   editor?.setOption('readOnly', !!pedindo); $('editor').readOnly = !!pedindo;
 }
 const falar = (q, t) => { atual.chat = [...(atual.chat || []), { q, t: t.slice(0, 4000) }].slice(-30); };
@@ -1217,6 +1247,7 @@ function rotear() {
   const h = location.hash.slice(1), [, id = null, codigoSala = ''] = h.match(/^jogo-([^.]+)(?:\.([A-Z]{4}))?$/) || [];
   const antes = vista;
   vista = id ? 'jogo' : h === 'estudio' ? 'estudio' : h === 'meus-jogos' ? 'meus' : h === 'amigos' ? 'amigos' : 'inicio';
+  if ($('dlg-desenho').open) $('dlg-desenho').close();
   if ($('dlg').open) fechar();
   if (antes === 'estudio' && vista !== 'estudio' && atual) { salvarJa(); palcoE?.fim(); palcoE = null; montarEstudio.feito = null; if (pedindo) pedindo.abort(); }
   sairDaSala(false);

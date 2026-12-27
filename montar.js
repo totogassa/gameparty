@@ -400,12 +400,16 @@ function desenhar() {
 // Só aceita escolhas que existem; o que faltar fica com a primeira opção.
 function escolhasValidas(o) {
   const e = { tipo: Object.hasOwn(TIPOS_DE_JOGO, o?.tipo) ? o.tipo : 'corrida' };
-  for (const p in PECAS) e[p] = Object.hasOwn(PECAS[p], o?.[p]) ? o[p] : p === 'dificuldade' ? 'medio' : Object.keys(PECAS[p])[0];
+  // Desenhos da própria pessoa: só entram com o tamanho certo e as letras das cores.
+  e.arte = {};
+  for (const [p, n] of [['heroi', 10], ['item', 8], ['inimigo', 8]]) { const l = o?.arte?.[p]; if (Array.isArray(l) && l.length === n && l.every(s => typeof s === 'string' && s.length === n && /^[.PBVRLAGCZMNKX]+$/.test(s))) e.arte[p] = l; }
+  for (const p in PECAS) e[p] = o?.[p] === 'meu' && e.arte[p] ? 'meu' : Object.hasOwn(PECAS[p], o?.[p]) ? o[p] : p === 'dificuldade' ? 'medio' : Object.keys(PECAS[p])[0];
   return e;
 }
 function montarJogo(o) {
   const e = escolhasValidas(o), [, desc, controls, regras] = TIPOS_DE_JOGO[e.tipo];
-  const p = n => PECAS[n][e[n]], arte = l => '[\n  ' + l.map(x => "'" + x + "'").join(',\n  ') + '\n]';
+  const MEUS = { heroi: 'Meu herói', item: 'Prêmios', inimigo: 'Inimigos' };
+  const p = n => e[n] === 'meu' ? [MEUS[n], e.arte[n]] : PECAS[n][e[n]], arte = l => '[\n  ' + l.map(x => "'" + x + "'").join(',\n  ') + '\n]';
   const [, ritmo, vidas] = p('dificuldade'), nome = p('heroi')[0];
   const code = `// tela larga
 // Jogo montado no Gameparty, sem IA. Mude os números, as cores e os desenhos à vontade.

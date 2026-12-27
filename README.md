@@ -31,6 +31,11 @@ Em **Meus jogos**, **Editar jogo** abre o estúdio; o que muda ali só vai para 
 `montar.js` tem as peças (personagens, itens, inimigos, cenários, dificuldade) e cinco tipos de jogo. **Montar sem IA**
 junta as escolhas em um código comum, que também pode ser mudado no estúdio. Não usa conta nem servidor.
 
+## Desenhar os personagens
+
+`desenho.js` é o editor de quadradinhos. Abre em **Montar sem IA** (**Desenhar o meu**) e no estúdio, em **Desenhos**, que
+acha no código as listas de pixel art e deixa mudar cada uma, também em jogos programados ou feitos pelo Claude.
+
 ## Mandar um jogo
 
 **Mandar jogo**, em **Meus jogos**, gera um arquivo `.txt` com o jogo inteiro, ou um texto curto para colar em uma
