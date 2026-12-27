@@ -49,11 +49,6 @@ junta as escolhas em um código comum, que também pode ser mudado no estúdio. 
 acha no código as listas de pixel art e deixa mudar cada uma, também em jogos programados ou feitos pelo Claude. A folha começa em 16 por 16 e a pessoa pode
 trocar (8 a 32); `manterTamanho` ajusta o código para o personagem ocupar o mesmo espaço no jogo.
 
-## Mandar um jogo
-
-**Mandar jogo**, em **Meus jogos**, gera um arquivo `.txt` com o jogo inteiro, ou um texto curto para colar em uma
-mensagem. Quem recebe usa **Abrir jogo recebido**. Serve de cópia de segurança; para amigos, basta publicar para eles.
-
 ## Controles de cada jogo
 
 No estúdio, **Controles** deixa o dono do jogo escolher as teclas do computador, joystick, setas ou só o toque
