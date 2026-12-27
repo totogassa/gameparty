@@ -154,6 +154,8 @@
 <script src="mural.js?v=3d967925"></script>
 <script src="app.js?v=fe5d0383"></script>
 <script id="socorro">/* Se a página não abriu inteira, busca tudo de novo, uma vez só. */
-try { if (!window.gamepartyPronto && !sessionStorage.getItem('gp.socorro')) { sessionStorage.setItem('gp.socorro', '1'); location.replace(location.pathname + '?novo=' + Date.now() + location.hash); } else if (window.gamepartyPronto) sessionStorage.removeItem('gp.socorro'); } catch (_) {}</script>
+try { if (!window.gamepartyPronto && !sessionStorage.getItem('gp.socorro')) { sessionStorage.setItem('gp.socorro', '1'); location.replace(location.pathname + '?novo=' + Date.now() + location.hash); } else if (window.gamepartyPronto) sessionStorage.removeItem('gp.socorro'); } catch (_) {}
+/* Veio pelo endereço de socorro: troca as cópias velhas que o navegador guardou do endereço normal e volta para ele. */
+if (window.gamepartyPronto && /[?&]novo=/.test(location.search)) Promise.all(['./', 'index.html', 'app.js', 'rede.js', 'mural.js', 'config.js', 'estilo.css'].map(f => fetch(f, { cache: 'reload' }).then(r => { if (!r.ok) throw 0; return r.text(); }))).then(() => history.replaceState(history.state, '', location.pathname + location.hash)).catch(() => {});</script>
 </body>
 </html>
