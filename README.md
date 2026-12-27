@@ -26,6 +26,11 @@ Em **Meus jogos**, **Editar jogo** abre o estúdio; o que muda ali só vai para 
 **Nome e capa** vale na hora, também no jogo publicado, sem mexer no código. O autor também tem o botão
 **Editar jogo** na página do próprio jogo.
 
+## Montar sem IA
+
+`montar.js` tem as peças (personagens, itens, inimigos, cenários, dificuldade) e cinco tipos de jogo. **Montar sem IA**
+junta as escolhas em um código comum, que também pode ser mudado no estúdio. Não usa conta nem servidor.
+
 ## Mandar um jogo
 
 **Mandar jogo**, em **Meus jogos**, gera um arquivo `.txt` com o jogo inteiro, ou um texto curto para colar em uma

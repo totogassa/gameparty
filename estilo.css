@@ -153,3 +153,7 @@ footer{padding:20px max(16px,3vw);background:var(--campo);color:#fff;font-size:1
 #s-codigo{width:8em;text-transform:uppercase;font-weight:800}#s-codigo::placeholder{text-transform:none;font-weight:400}.codigo{letter-spacing:.12em}
 .palco.em-sala [data-r]{display:none}.placar-sala{display:none}
 .palco.palco.cheia .placar-sala:not([hidden]){display:flex;position:absolute;top:50px;left:50%;transform:translateX(-50%);max-width:70%;gap:4px 14px;padding:4px 12px;border-radius:14px;background:#1d1a26a6;color:#fff;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;pointer-events:none}
+.caminhos{display:grid;gap:10px}.caminhos button{display:grid;gap:4px;justify-items:start;text-align:left;padding:14px 18px;border-radius:14px}.caminhos b{font-size:18px}.caminhos span{font-weight:400;font-size:15px}
+.escolhas.pecas{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#dlg-corpo .pecas label{padding:10px 6px;gap:6px;font-size:14px;line-height:1.2;overflow-wrap:anywhere}.pecas svg{height:44px;max-width:100%}.escolhas.pecas.tipos{grid-template-columns:repeat(2,minmax(0,1fr))}#dlg-corpo .tipos label>span:last-child{order:-1;font-size:16px}.tipos .miudo{margin:0}
+.fim-montar{position:sticky;bottom:-24px;background:var(--bg);padding:12px 0;margin-bottom:-12px}
+.fim-montar{gap:8px;flex-wrap:nowrap}.fim-montar button{padding:10px 12px}

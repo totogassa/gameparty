@@ -32,6 +32,7 @@
           <textarea id="ideia" rows="3" maxlength="2000" placeholder="Um gato astronauta que pula de planeta em planeta pegando peixes"></textarea>
           <div class="linha">
             <button class="cheio">Criar com o Claude</button>
+            <button type="button" id="btn-montar">Montar sem IA</button>
             <button type="button" id="btn-programar">Programar eu mesmo</button>
           </div>
         </form>
@@ -97,6 +98,7 @@
   <div class="barra">
     <input id="e-titulo" aria-label="Nome do jogo" maxlength="60" placeholder="Nome do jogo">
     <span id="e-salvo" role="status"></span>
+    <button id="e-montar" hidden>Mudar peças</button>
     <button id="e-controles">Controles</button>
     <button id="e-rodar">Rodar</button>
     <button id="e-publicar" class="cheio">Publicar</button>
@@ -140,6 +142,7 @@
 <script src="codemirror/matchbrackets.js"></script>
 <script src="motor.js"></script>
 <script src="jogos.js"></script>
+<script src="montar.js"></script>
 <script src="config.js"></script>
 <script src="nuvem.js"></script>
 <script src="app.js"></script>

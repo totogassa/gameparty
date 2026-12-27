@@ -428,7 +428,7 @@ $('busca').oninput = $('ordem').onchange = atualizarListas;
 $('meus').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
-  if ('novo' in d) return abrirNovo();
+  if ('novo' in d) return escolherComo();
   if (d.editar) return editarJogo(d.editar);
   if (d.dados) return editarDados(d.dados);
   if (d.ver) { location.hash = 'jogo-' + d.ver; return; }
@@ -914,6 +914,49 @@ function abrirNovo(codigo, aba) {
   salvarRascunho({ id, title: '', desc: '', controls: '', code: codigo ?? MODELO, cover: null, from: '', chat: [], novo: codigo === undefined });
   abrirRascunho(id, aba);
 }
+// ---------- montar sem IA ----------
+function escolherComo() {
+  dialogo(`<h2>Criar jogo</h2><div class="caminhos"><button type="button" id="d-montar" class="cheio"><b>Montar sem IA</b><span>Escolha as peças e o jogo sai pronto. Não precisa de conta.</span></button>
+    <button type="button" id="d-claude"><b>Pedir ao Claude</b><span>${noClaude ? 'Conte a ideia e o Claude programa.' : 'Conte a ideia, copie o pedido e cole no claude.ai. Lá precisa de conta.'}</span></button>
+    <button type="button" id="d-programar"><b>Programar</b><span>Escreva o código a partir de um exemplo.</span></button></div><div class="linha"><button>Cancelar</button></div>`);
+  $('d-montar').onclick = () => abrirMontar();
+  $('d-claude').onclick = () => { fechar(); abrirNovo(); };
+  $('d-programar').onclick = () => { fechar(); abrirNovo(MODELO, 'codigo'); };
+}
+const CORES_PIXEL = { P: '#1d1a26', B: '#ffffff', V: '#e8402a', R: '#ff8fb1', L: '#ff8a1f', A: '#ffd23f', G: '#2fa84f', C: '#7ad3f0', Z: '#1f3fd6', M: '#7a4526', N: '#f3c79b', K: '#8b8794', X: '#7b3fc4' };
+const pixelSvg = l => `<svg viewBox="0 0 ${l[0].length} ${l.length}" shape-rendering="crispEdges" aria-hidden="true">${l.map((s, y) => [...s].map((c, x) => CORES_PIXEL[c] ? `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${CORES_PIXEL[c]}"/>` : '').join('')).join('')}</svg>`;
+const cenaSvg = c => `<svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" rx="5" fill="${c.ceu}"/><circle cx="46" cy="11" r="6" fill="${c.astro}"/><path d="M0 32Q14 12 30 26T60 20V34H0Z" fill="${c.longe}"/><path d="M0 34Q20 20 36 30T60 28V36H0Z" fill="${c.perto}"/><path d="M0 33H60V35a5 5 0 0 1-5 5H5a5 5 0 0 1-5-5Z" fill="${c.chao}"/><path d="M0 32H60V34H0Z" fill="${c.grama}"/></svg>`;
+// Sem "r", cria um jogo; com ele, troca as peças de um jogo montado aqui.
+function abrirMontar(r) {
+  const e = escolhasValidas(r?.montar), sorte = l => l[Math.floor(Math.random() * l.length)];
+  if (!r) for (const p of ['heroi', 'item', 'inimigo', 'cena']) e[p] = sorte(Object.keys(PECAS[p]));
+  const mexido = r && lerCodigo() !== montarJogo(r.montar).code;
+  const grupo = (nome, titulo, opcoes) => `<fieldset class="escolhas pecas"><legend>${titulo}</legend>${opcoes.map(([v, n, d]) => `<label><input type="radio" name="${nome}" value="${v}"${e[nome] === v ? ' checked' : ''}>${d}<span>${n}</span></label>`).join('')}</fieldset>`;
+  const arte = p => Object.entries(PECAS[p]).map(([v, [n, l]]) => [v, n, pixelSvg(l)]);
+  dialogo(`<h2>${r ? 'Mudar as peças' : 'Montar um jogo'}</h2>${mexido ? '<p class="aviso">Você ou o Claude mudaram o código deste jogo. Se trocar as peças, essas mudanças se perdem.</p>' : ''}
+    ${grupo('tipo', 'Que jogo é?', Object.entries(TIPOS_DE_JOGO).map(([v, [n, d]]) => [v, n, `<span class="miudo">${d}</span>`])).replace('pecas', 'pecas tipos')}
+    ${grupo('heroi', 'Quem é o personagem?', arte('heroi'))}${grupo('item', 'O que ele pega?', arte('item'))}${grupo('inimigo', 'De quem ele foge?', arte('inimigo'))}
+    ${grupo('cena', 'Onde acontece?', Object.entries(PECAS.cena).map(([v, [n, c]]) => [v, n, cenaSvg(c)]))}${grupo('dificuldade', 'Dificuldade', Object.entries(PECAS.dificuldade).map(([v, [n]]) => [v, n, '']))}
+    ${r ? '' : '<label>Nome do jogo, se quiser<input id="d-titulo" maxlength="60" autocomplete="off"></label>'}
+    <div class="linha fim-montar"><button class="cheio" value="ok">${r ? 'Trocar peças' : 'Criar jogo'}</button><button type="button" id="d-sorte">Sortear</button><button value="cancelar" formnovalidate>Cancelar</button></div>`, f => {
+    const escolha = escolhasValidas(Object.fromEntries(new FormData(f))), novo = montarJogo(escolha), nome = $('d-titulo')?.value.trim();
+    fechar();
+    if (r) {
+      const velho = montarJogo(r.montar);
+      if ($('e-titulo').value.trim() === velho.title) $('e-titulo').value = novo.title;
+      if (r.desc === velho.desc) r.desc = novo.desc;
+      if (r.controls === velho.controls) r.controls = novo.controls;
+      r.montar = escolha; porCodigo(novo.code); return rodar();
+    }
+    const id = novoId(), naOficina = location.hash === '#estudio', jogar = () => { if (atual?.id === id) rodar(); };
+    if (!naOficina) addEventListener('hashchange', jogar, { once: true });
+    salvarRascunho({ id, ...novo, title: nome || novo.title, cover: null, from: '', chat: [], montar: escolha });
+    abrirRascunho(id); if (naOficina) jogar();
+  });
+  $('dlg').scrollTop = 0;
+  $('d-sorte').onclick = () => $('dlg-corpo').querySelectorAll('.pecas').forEach(g => { if (g.querySelector('[name=dificuldade]')) return; sorte([...g.querySelectorAll('input')]).checked = true; });
+}
+$('e-montar').onclick = () => { if (atual?.montar && !pedindo) abrirMontar(atual); };
 function abrirRascunho(id, aba) {
   if (pedindo) pedindo.abort();
   atual = rascunhos[id]; if (!atual) return;
@@ -928,7 +971,7 @@ function montarEstudio() {
   montarEstudio.feito = atual.id;
   prepararEditor();
   desfazer = []; erroAtual = null; mostrarErro();
-  $('e-titulo').value = atual.title || ''; $('e-salvo').textContent = '';
+  $('e-titulo').value = atual.title || ''; $('e-salvo').textContent = ''; $('e-montar').hidden = !atual.montar;
   porCodigo(atual.code); editor?.clearHistory();
   palcoE?.fim();
   palcoE = criarPalco($('e-palco'), {
@@ -1063,7 +1106,7 @@ function mostrarConversa(andamento) {
   c.innerHTML = l.join(''); c.scrollTop = c.scrollHeight;
   $('pedido').placeholder = atual.novo ? 'Um sapo que atravessa o rio pulando em vitórias-régias' : 'Deixe mais rápido e coloque um chefão';
   $('p-desfazer').hidden = !desfazer.length || !!pedindo;
-  $('p-parar').hidden = !pedindo; $('p-enviar').disabled = $('e-rodar').disabled = $('e-controles').disabled = $('e-publicar').disabled = !!pedindo;
+  $('p-parar').hidden = !pedindo; $('p-enviar').disabled = $('e-rodar').disabled = $('e-montar').disabled = $('e-controles').disabled = $('e-publicar').disabled = !!pedindo;
   editor?.setOption('readOnly', !!pedindo); $('editor').readOnly = !!pedindo;
 }
 const falar = (q, t) => { atual.chat = [...(atual.chat || []), { q, t: t.slice(0, 4000) }].slice(-30); };
@@ -1107,7 +1150,7 @@ async function pedir(texto) {
     else { novo = p; fala = (p.fala || 'Pronto! Aperte para jogar.') + (modelApplied ? '' : `\n\nAviso: o ${nomeModelo} não estava disponível para a sua conta agora, então outro modelo do Claude fez esta versão.`); }
   } catch (e) {
     fala = e?.code === 'cancelled' ? 'Parei. O jogo ficou como estava.'
-      : e?.code === 'sem_claude' ? `Neste site eu não respondo direto. Toque em Copiar pedido, cole em uma conversa em claude.ai com o ${nomeModelo} escolhido, copie a resposta inteira e toque em Colar resposta.`
+      : e?.code === 'sem_claude' ? `Neste site eu não respondo direto. Toque em Copiar pedido, cole em uma conversa em claude.ai com o ${nomeModelo} escolhido, copie a resposta inteira e toque em Colar resposta. Se não tiver conta no Claude, toque em Criar jogo e escolha Montar sem IA.`
       : FALHAS[e?.code] || 'A conexão com o Claude caiu. O jogo ficou como estava; tente de novo.';
     if (aqui()) { if (e?.code === 'sem_claude') { $('p-copiar').hidden = $('p-colar').hidden = false; $('p-copiar').onclick = () => copiar(prompt, 'Pedido copiado.'); } if (e?.code !== 'cancelled' || !$('pedido').value) $('pedido').value = texto; }
   }
@@ -1188,7 +1231,10 @@ function rotear() {
   scrollTo(0, 0);
 }
 addEventListener('hashchange', rotear);
-$('btn-novo').onclick = () => abrirNovo();
+$('btn-novo').onclick = escolherComo;
+$('btn-montar').onclick = () => abrirMontar();
+// No site o Claude não responde direto; o caminho sem conta vem primeiro.
+if (!noClaude) { $('btn-montar').classList.add('cheio'); $('f-ideia').querySelector('button:not([type])').classList.remove('cheio'); }
 $('btn-programar').onclick = () => abrirNovo(MODELO, 'codigo');
 $('f-ideia').onsubmit = e => {
   e.preventDefault(); const t = $('ideia').value.trim();
