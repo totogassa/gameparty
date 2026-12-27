@@ -385,12 +385,12 @@ function desenhar() {
 }
 ` },
 { id: 'cobrinha', title: 'Cobrinha do brigadeiro', desc: 'Coma os brigadeiros, cresça e não morda o próprio rabo.', controls: 'Setas ou WASD. No celular, use os botões ou toque no lado para onde quer ir. Em sala, não encoste nas outras cobrinhas.', code: `// tela larga
-const T = 32, LINS = 12, TOPO = 16, SAIDAS = [6, 3, 9, 1, 11, 5, 8, 0];
+const T = 32, LINS = 12, TOPO = 16, SAIDAS = [6, 3, 9, 1, 11, 5, 8, 0, 10, 2];
 let COLS, cobra, dir, fila, doce, relogio, doces, comidos;
 
 function iniciar() {
   COLS = Math.floor(LARGURA / T);
-  const y = SAIDAS[meuNumero() % 8];
+  const y = SAIDAS[meuNumero() % SAIDAS.length];
   cobra = [{ x: 6, y }, { x: 5, y }, { x: 4, y }];
   // Na sala todos disputam os mesmos brigadeiros, nesta ordem.
   doces = []; comidos = 0;

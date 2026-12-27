@@ -133,7 +133,7 @@ function catalogo() {
     if (g.so === true && uid !== eu && amizade(uid) !== 'amigo') continue;
     // Um jogo do jeito antigo some quando o mesmo jogo é publicado de novo pelo Gameparty.
     if (g.url ? Object.values(estantes).some(x => x.items?.some(y => y.id === g.local)) : /^mural\d/.test(g.id)) continue;
-    l.push({ id: g.id, uid, key: uid + '~' + g.id, title: txt(g.title, 60) || 'Sem nome', desc: txt(g.desc, 300), controls: txt(g.controls, 300), from: txt(g.from, 100), nick: nickDe(uid) || txt(g.nick, 24) || 'Alguém', cover: capaValida(g.cover), at: Number(g.at) || 0, mod: Number(g.mod) || 0, ctl: ctlValido(g.ctl), so: g.so === true, preco: precoValido(g.preco), ...(g.url && estantesMural[uid] ? { code: g.code, url: g.url, local: g.local } : {}) });
+    l.push({ id: g.id, uid, key: uid + '~' + g.id, title: txt(g.title, 60) || 'Sem nome', desc: txt(g.desc, 300), controls: txt(g.controls, 300), from: txt(g.from, 100), nick: nickDe(uid) || txt(g.nick, 24) || 'Alguém', cover: capaValida(g.cover), at: Number(g.at) || 0, mod: Number(g.mod) || 0, ctl: ctlValido(g.ctl), so: g.so === true, preco: precoValido(g.preco), max: maxValido(g.max), ...(g.url && estantesMural[uid] ? { code: g.code, url: g.url, local: g.local } : {}) });
   }
   return [...l, ...daCasa];
 }
@@ -259,6 +259,10 @@ function desenharTranca() {
   palcoJogo.espera(`<div class="tranca"><strong>Este jogo custa ${ouroHtml(jogo.preco)}</strong>${carregando ? '<span>Contando seu ouro</span>' : falta > 0 ? `<span>Você tem ${ouroHtml(saldo())}. Faltam ${ouroHtml(falta)}: mais ou menos ${tempoDeJogo(falta)} jogando os jogos grátis.</span><a class="botao" href="#inicio">Ganhar ouro</a>` : `<span>Você tem ${ouroHtml(saldo())}. Compre uma vez e jogue sempre. O ouro vai para quem fez o jogo.</span><button type="button" id="j-comprar" class="cheio">${temRede && !apelido ? 'Criar perfil e comprar' : 'Comprar por ' + jogo.preco}</button>`}</div>`);
   if ($('j-comprar')) { const g = jogo; $('j-comprar').onclick = e => comprar(g, e.currentTarget); }
 }
+// Quantas pessoas cabem em cada sala do jogo. O autor escolhe; quem não escolheu fica com 8. Com 1, o jogo não tem sala.
+const maxValido = v => Number.isInteger(v) && v >= 1 && v <= 10 ? v : 8;
+const campoMax = v => `<label>Máximo de jogadores<select id="d-max">${Array.from({ length: 10 }, (_, i) => i + 1).map(n => `<option value="${n}"${n === maxValido(v) ? ' selected' : ''}>${n === 1 ? '1 (sem sala online)' : n}</option>`).join('')}</select></label><p class="miudo">Quantas pessoas cabem em cada sala.</p>`;
+const lerMax = () => maxValido(Number($('d-max').value));
 const campoPreco = v => `<label>Preço em ouro<input id="d-preco" type="number" inputmode="numeric" min="0" max="${PRECO_MAXIMO}" step="1" value="${precoValido(v)}"></label><p class="miudo" id="d-preco-nota"></p>`;
 function ligarPreco() {
   const mostrar = () => { const n = lerPreco(); $('d-preco-nota').textContent = n === null ? `Use um número inteiro, de 0 a ${PRECO_MAXIMO}.` : n ? `Quem quiser jogar precisa de ${tempoDeJogo(n)} em jogos grátis para juntar esse ouro, que vai para você. É ouro de brincadeira, não é dinheiro.` : 'Com 0, o jogo é grátis e quem joga ganha ouro.'; };
@@ -646,7 +650,7 @@ async function meuRascunho(id) {
   const r = rascunhos[id], g = eu && catalogo().find(g => g.id === id && g.uid === eu);
   if (!g || (r && !(r.pub && g.mod > (r.mod || 0) && r.pub === marcaDe(r)))) return r;
   const code = await codigoDe(g);
-  const novo = { ...r, id, title: g.title, desc: g.desc, controls: g.controls, cover: g.cover, from: g.from, code, chat: r?.chat || [], mod: g.mod, ctl: g.ctl, preco: g.preco };
+  const novo = { ...r, id, title: g.title, desc: g.desc, controls: g.controls, cover: g.cover, from: g.from, code, chat: r?.chat || [], mod: g.mod, ctl: g.ctl, preco: g.preco, max: g.max };
   novo.pub = marcaDe(novo);
   if (atual?.id === id) atual = null;
   salvarRascunho(novo); return novo;
@@ -674,10 +678,10 @@ async function editarDados(id) {
     <label>Trocar a capa por uma imagem sua<input type="file" id="d-foto" accept="image/*"></label>
     <label>Nome do jogo<input id="d-titulo" maxlength="60" required value="${esc(r.title)}"></label>
     <label>Descrição<textarea id="d-desc" maxlength="300" rows="2">${esc(r.desc)}</textarea></label>
-    <label>Como jogar<input id="d-controles" maxlength="300" value="${esc(r.controls)}"></label>${campoPreco(r.preco)}
+    <label>Como jogar<input id="d-controles" maxlength="300" value="${esc(r.controls)}"></label>${campoMax(r.max)}${campoPreco(r.preco)}
     ${publicado ? `<p class="miudo">Ao salvar, a mudança aparece para ${meuPublicado(id)?.so ? 'seus amigos' : 'todos'}.</p>` : ''}<p id="d-erro" role="alert"></p>
     <div class="linha"><button class="cheio" value="ok">Salvar</button><button value="cancelar" formnovalidate>Cancelar</button></div>`, async (f, b) => {
-    const novo = { title: $('d-titulo').value.trim(), desc: $('d-desc').value.trim(), controls: $('d-controles').value.trim(), cover: capa || r.cover, preco: lerPreco() };
+    const novo = { title: $('d-titulo').value.trim(), desc: $('d-desc').value.trim(), controls: $('d-controles').value.trim(), cover: capa || r.cover, preco: lerPreco(), max: lerMax() };
     if (novo.preco === null) return $('d-preco').focus();
     if (!novo.title) { $('d-erro').textContent = 'Dê um nome ao jogo.'; return; }
     b.disabled = true; b.textContent = 'Salvando';
@@ -787,7 +791,7 @@ async function abrirJogo(id) {
   if ($('j-remix')) $('j-remix').onclick = async () => {
     try {
       const id = novoId();
-      salvarRascunho({ id, title: (g.title + ' 2').slice(0, 60), desc: g.desc, controls: g.controls, code: await codigoDe(g), ctl: g.ctl, cover: null, from: `Versão de ${g.title}, por ${g.nick}`, chat: [] });
+      salvarRascunho({ id, title: (g.title + ' 2').slice(0, 60), desc: g.desc, controls: g.controls, code: await codigoDe(g), ctl: g.ctl, max: g.max, cover: null, from: `Versão de ${g.title}, por ${g.nick}`, chat: [] });
       abrirRascunho(id);
     } catch (_) { recado('Não deu para copiar o jogo agora.'); }
   };
@@ -808,7 +812,7 @@ async function abrirJogo(id) {
     const l = mudancasDe(g.ctl, c);
     if (l.length) $('j-trocas').innerHTML = `<p><b>Controles deste jogo:</b></p><ul class="trocas">${l.map(m => `<li>${m.html}</li>`).join('')}</ul>`;
     await avisarControles(g, c, () => p === palcoJogo); if (p !== palcoJogo) return;
-    if (salaPedida) { const s = salaPedida; salaPedida = ''; return abrirSala(s, false); }
+    if (salaPedida) { const s = salaPedida; salaPedida = ''; if (maxValido(g.max) > 1) return abrirSala(s, false); recado('Este jogo agora é para uma pessoa só.'); }
     if (!sala) p.rodar(c);
   }
   catch (_) { if (p === palcoJogo) p.espera('Não deu para carregar este jogo. Atualize a página para tentar de novo.'); }
@@ -836,10 +840,10 @@ function atualizarJogo() {
 }
 
 // ---------- salas online ----------
-// Cada pessoa publica na sala o próprio estado: { gp, nick, num, cor, desde, r: {n, s}, e, p, d }. "num" é o lugar dela (0 a 7);
+// Cada pessoa publica na sala o próprio estado: { gp, nick, num, cor, desde, r: {n, s}, e, p, d }. "num" é o lugar dela, a partir de 0;
 // quem tem o menor comanda. "r" é a partida: número e semente dos sorteios. Todos seguem a partida de número maior.
 // No claude.ai a ligação é da própria página; no site, a mesma do Comila (comila/online.js).
-const CORES_SALA = ['#e8402a', '#1f3fd6', '#1f8a42', '#e06a00', '#7b3fc4', '#d9407f', '#0b8a86', '#7a4526'], LOTACAO = 8;
+const CORES_SALA = ['#e8402a', '#1f3fd6', '#1f8a42', '#e06a00', '#7b3fc4', '#d9407f', '#0b8a86', '#7a4526', '#3b4252', '#a88400'];
 let sala = null, redeSite = null;
 let comila = { pronto: null, sala: '' }; // o que o Comila contou: se o modo online abriu e em que sala está
 const limiteDeTempo = (p, ms) => Promise.race([p, new Promise((_, x) => setTimeout(() => x(new Error('demorou')), ms))]);
@@ -854,7 +858,7 @@ function rede() {
 }
 const novoCodigo = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[b % 24]).join('');
 async function abrirSala(codigo, criar) {
-  if (!jogo || jogo.fora || sala) return;
+  if (!jogo || jogo.fora || sala || maxValido(jogo.max) === 1) return;
   const g = jogo, minha = sala = { codigo, g, canal: null, outros: [], eu: { gp: 1, ...(temRede && eu && apelido ? { u: eu } : {}), nick: apelido || '', num: 99, cor: '', desde: Date.now(), r: { n: 0, s: 0 }, e: 'espera', p: 0, d: {} } };
   desenharSala();
   try {
@@ -887,7 +891,7 @@ function publicarNaSala(mudanca) { Object.assign(sala.eu, mudanca); sala.sujo = 
 function lerPessoa(q) {
   const o = q.presence, inteiro = v => Number.isSafeInteger(v) && v >= 0 ? v : 0, num = Number.isInteger(o.num) && o.num >= 0 && o.num < 99 ? o.num : 99;
   const d = o.d && typeof o.d === 'object' && !Array.isArray(o.d) ? o.d : {};
-  return { id: String(q.peer), by: typeof q.by === 'string' ? q.by : temRede && typeof o.u === 'string' && /^[0-9a-f]{64}$/.test(o.u) ? o.u : null, nick: txt(o.nick, 24).trim() || 'Jogador ' + (num < 99 ? num + 1 : ''), num, cor: CORES_SALA[num % 8], desde: Number(o.desde) || 0, n: inteiro(o.r?.n), s: inteiro(o.r?.s) >>> 0, e: ['jogando', 'fim'].includes(o.e) ? o.e : 'espera', p: Number.isFinite(o.p) ? Math.round(o.p) : 0, d };
+  return { id: String(q.peer), by: typeof q.by === 'string' ? q.by : temRede && typeof o.u === 'string' && /^[0-9a-f]{64}$/.test(o.u) ? o.u : null, nick: txt(o.nick, 24).trim() || 'Jogador ' + (num < 99 ? num + 1 : ''), num, cor: CORES_SALA[num % CORES_SALA.length], desde: Number(o.desde) || 0, n: inteiro(o.r?.n), s: inteiro(o.r?.s) >>> 0, e: ['jogando', 'fim'].includes(o.e) ? o.e : 'espera', p: Number.isFinite(o.p) ? Math.round(o.p) : 0, d };
 }
 function baterSala() {
   const s = sala, eu = s.eu, ps = s.canal.peers();
@@ -898,8 +902,8 @@ function baterSala() {
   // Lugar na sala: o primeiro livre. Se dois pegarem o mesmo, quem chegou depois troca.
   const bateu = eu.num < 99 && s.outros.some(o => o.num === eu.num && (o.desde < eu.desde || (o.desde === eu.desde && o.id < aba)));
   if ((eu.num === 99 && Date.now() > s.escolher) || bateu) {
-    const livre = [...Array(LOTACAO).keys()].find(i => !s.outros.some(o => o.num === i));
-    if (livre === undefined) { sairDaSala(true); return recado('Esta sala está cheia. Cabem 8 pessoas.'); }
+    const livre = [...Array(maxValido(s.g.max)).keys()].find(i => !s.outros.some(o => o.num === i));
+    if (livre === undefined) { sairDaSala(true); return recado(`Esta sala está cheia. Cabem ${maxValido(s.g.max)} pessoas.`); }
     publicarNaSala({ num: livre, cor: CORES_SALA[livre] }); s.sujo = false;
   }
   const nova = s.outros.reduce((a, o) => o.n > a.n ? o : a, { n: eu.r.n });
@@ -945,7 +949,8 @@ function desenharSala() {
   const e = $('j-sala'); if (!e) return;
   if (jogo?.fora && comila.sala) return trocar(e, `<div class="titulo-lista"><h2>Sala <span class="codigo">${comila.sala}</span></h2><button data-s="convidar">Convidar</button><button data-s="sair">Sair da sala</button></div><p class="miudo">Passe o código para seus amigos. Eles abrem o Comila aqui no Gameparty e digitam o código.</p>`);
   if (jogo?.fora && comila.pronto !== true) return trocar(e, `<h2>Jogar com amigos</h2><p>${comila.pronto === false ? 'O modo online não abriu. Toque em Recomeçar para tentar de novo. O treino com bots funciona.' : 'Conectando ao modo online'}</p>`);
-  if (!sala) return trocar(e, `<h2>Jogar com amigos</h2><form id="s-entrar" class="linha"><button type="button" class="cheio" data-s="criar">Criar sala</button><input id="s-codigo" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="Código" aria-label="Código da sala"><button>Entrar na sala</button></form>`);
+  if (!sala && maxValido(jogo?.max) === 1) return trocar(e, '<p class="miudo">Este jogo é para uma pessoa só.</p>');
+  if (!sala) return trocar(e, `<h2>Jogar com amigos</h2><p class="miudo">Cabem até ${maxValido(jogo?.max)} pessoas em cada sala.</p><form id="s-entrar" class="linha"><button type="button" class="cheio" data-s="criar">Criar sala</button><input id="s-codigo" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="Código" aria-label="Código da sala"><button>Entrar na sala</button></form>`);
   if (!sala.canal || sala.eu.num === 99) return trocar(e, `<h2>Sala ${sala.codigo}</h2><p>Entrando na sala</p>`);
   trocar(e, `<div class="titulo-lista"><h2>Sala <span class="codigo">${sala.codigo}</span></h2><button data-s="convidar">Convidar</button><button data-s="sair">Sair da sala</button></div><ol class="placar" id="s-gente"></ol><button class="cheio" data-s="comecar" id="s-comecar"></button><p class="miudo" id="s-nota"></p>`);
   const l = placarDaSala(), mando = mandoNaSala(), correndo = l.some(o => o.e === 'jogando'), chefe = chefeDaSala().id;
@@ -1286,7 +1291,7 @@ REGRAS TÉCNICAS
 - Não chame requestAnimationFrame nem setInterval. Não declare variáveis globais chamadas top, name, parent, window ou document. Nunca faça laços que possam não terminar.
 - Multiplique movimentos por dt. O jogo precisa funcionar com teclado E com toque (toque.x, toque.apertou); no celular há um joystick para as direções e um botão 'acao'.
 - Para direções e ação, leia sempre os nomes ('esquerda', 'direita', 'cima', 'baixo', 'acao'), nunca letras. A pessoa troca teclas e botões pelo botão Controles do estúdio, fora do código; se ela pedir só isso, conte onde fica em RESPOSTA e devolva o código igual.
-- Todo jogo também roda em sala online, com vários jogadores. Quando fizer sentido, mostre os outros: chame compartilhar({ x, y }) em atualizar() e desenhe jogadores() em desenhar(), com o.cor e o.nome. O jogo continua completo para uma pessoa só. Os dados dos outros podem faltar ou chegar atrasados: confira antes de usar. Se a pessoa pedir um jogo de vários jogadores, faça a disputa ou a ajuda entre eles com esses comandos.
+- Todo jogo também roda em sala online, com até 10 jogadores (o autor escolhe o máximo ao publicar). Quando fizer sentido, mostre os outros: chame compartilhar({ x, y }) em atualizar() e desenhe jogadores() em desenhar(), com o.cor e o.nome. O jogo continua completo para uma pessoa só. Os dados dos outros podem faltar ou chegar atrasados: confira antes de usar. Se a pessoa pedir um jogo de vários jogadores, faça a disputa ou a ajuda entre eles com esses comandos.
 - Em jogos novos, comece o código com // tela larga, calcule tudo a partir de LARGURA dentro das funções e desenhe o cenário até LARGURA.
 
 QUALIDADE
@@ -1420,13 +1425,13 @@ function publicarOnline(r, so) {
     <label>Nome do jogo<input id="d-titulo" maxlength="60" required value="${esc(r.title)}"></label>
     <label>Descrição<textarea id="d-desc" maxlength="300" rows="2">${esc(r.desc)}</textarea></label>
     <label>Como jogar<input id="d-controles" maxlength="300" value="${esc(r.controls)}"></label>
-    ${campoPreco(r.preco)}
+    ${campoMax(r.max)}${campoPreco(r.preco)}
     <label>Seu nome de usuário<input id="d-apelido" maxlength="24" required value="${esc(apelido)}"></label>
     <p class="miudo">${so ? 'Só os seus amigos vão ver.' : 'Todos vão ver.'} Se for grátis, quem joga também pode copiar o jogo para fazer outra versão.</p><p id="d-erro" role="alert"></p>
     <div class="linha"><button class="cheio" value="ok">${ja ? 'Atualizar' : 'Publicar'}</button><button value="cancelar">Cancelar</button></div>`, async (f, b) => {
     r.title = $('d-titulo').value.trim(); r.desc = $('d-desc').value.trim(); r.controls = $('d-controles').value.trim(); const nick = $('d-apelido').value.trim(), preco = lerPreco();
     if (preco === null) return $('d-preco').focus();
-    r.preco = preco;
+    r.preco = preco; r.max = lerMax();
     if (!r.title || !nick) { $('d-erro').textContent = 'Preencha o nome do jogo e o seu nome de usuário.'; return; }
     if (nomeUsado(nick)) { $('d-erro').textContent = 'Esse nome de usuário já é de outra pessoa. Escolha outro.'; return; }
     const novoNome = nick !== apelido; apelido = nick;
@@ -1435,7 +1440,7 @@ function publicarOnline(r, so) {
     try {
       if (novoNome) await gravarPartida({});
       const d = db.doc('games/' + eu), corpo = (await d.get()).data() || {}, itens = corpo.items || [], velho = itens.find(g => g.id === r.id);
-      const item = { id: r.id, title: r.title, desc: r.desc || '', controls: r.controls || '', from: r.from || '', nick: apelido, cover: temRede ? await capinha(r.cover).catch(() => r.cover) : r.cover, ...(so ? { so: true } : {}), ...(preco ? { preco } : {}), at: velho?.at || Date.now(), mod: Date.now(), ...(ctlValido(r.ctl) ? { ctl: ctlValido(r.ctl) } : {}) };
+      const item = { id: r.id, title: r.title, desc: r.desc || '', controls: r.controls || '', from: r.from || '', nick: apelido, cover: temRede ? await capinha(r.cover).catch(() => r.cover) : r.cover, ...(so ? { so: true } : {}), ...(preco ? { preco } : {}), max: r.max, at: velho?.at || Date.now(), mod: Date.now(), ...(ctlValido(r.ctl) ? { ctl: ctlValido(r.ctl) } : {}) };
       const novo = { nick: apelido, items: [item, ...itens.filter(g => g.id !== r.id)] };
       if (!temRede && JSON.stringify(novo).length > 240000 || novo.items.length > 60) throw { cheio: true };
       await db.doc(`games/${eu}/code/${r.id}`).set({ code: r.code, ...(temRede && so ? { so: true } : {}) });

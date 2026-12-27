@@ -57,7 +57,8 @@ Quem entra vê um aviso com o que mudou naquele aparelho, uma vez por mudança; 
 
 ## Salas online
 
-Todo jogo feito para o motor pode ser jogado em sala, com até 8 pessoas e um código de 4 letras. A página
+Todo jogo feito para o motor pode ser jogado em sala, com um código de 4 letras. O autor escolhe
+o máximo de pessoas por sala, de 1 a 10, ao publicar ou em Nome e capa (sem escolher, são 8; com 1, não há sala). A página
 (`app.js`, "salas online") cuida de quem está na sala, de quem comanda e dos pontos; o motor começa a partida
 para todos com a mesma semente de sorteios, a mesma largura (800) e o mesmo passo de tempo. Vence quem fizer
 mais pontos. Para os jogadores se verem na tela, o jogo usa `compartilhar()` e `jogadores()` (aba Comandos).
