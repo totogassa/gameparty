@@ -56,6 +56,223 @@ function desenhar() {
 // "claude", a página própria dele lá.
 const JOGOS_DA_CASA = [
 { id: 'comila', title: 'Comila', desc: 'Macacos perdidos em uma floresta de bananas em 3D, e um gorila que não divide nada. Jogue com amigos ou treine com bots.', controls: 'No computador, WASD anda, o mouse gira a câmera e clique ataca. No celular, deite o aparelho: o lado esquerdo anda e o direito gira a câmera.', fora: { site: 'comila/index.html', copia: 'comila/index.html', claude: 'https://claude.ai/artifact/63pbVSDnnmH7Thm6z3ZMt4' } },
+{ id: 'blocos', title: 'Blocos sem giro', desc: 'As peças não giram, mas você escolhe o lugar de cada uma, até embaixo das outras.', controls: 'Toque no lugar onde quer a peça e toque de novo para encaixar. Ou escolha com o joystick ou as setas e encaixe com o botão de ação ou Espaço.', code: `// tela larga
+// Blocos sem giro: as peças não giram, mas você escolhe em que lugar cada uma vai ficar.
+const COLS = 10, LINS = 16, T = 22, TOPO = 32;
+const FORMAS = [
+  { cor: '#35c4e8', m: ['XXXX'] }, { cor: '#ffd23f', m: ['XX', 'XX'] }, { cor: '#a45bea', m: ['XXX', '.X.'] },
+  { cor: '#ff8a1f', m: ['X.', 'X.', 'XX'] }, { cor: '#4d7bff', m: ['.X', '.X', 'XX'] },
+  { cor: '#42c76a', m: ['.XX', 'XX.'] }, { cor: '#f0503a', m: ['XX.', '.XX'] }
+];
+let grade, peca, fila, lugares, alvo, tempo, limite, linhasFeitas, nivel, limpando, repetir, aviso, estrelas, relogio;
+
+// Cada peça já nasce virada para um lado sorteado e fica assim até o fim.
+function novaPeca() {
+  const f = FORMAS[inteiro(0, FORMAS.length - 1)], voltas = inteiro(0, 3);
+  let m = f.m.map(l => l.split('').map(c => c === 'X'));
+  for (let v = 0; v < voltas; v++) m = m[0].map((_, c) => m.map(l => l[c]).reverse());
+  const casas = [];
+  m.forEach((l, y) => l.forEach((cheio, x) => { if (cheio) casas.push([x, y]); }));
+  return { cor: f.cor, casas, l: m[0].length, a: m.length };
+}
+
+const esquerdaDoPote = () => Math.round((LARGURA - COLS * T) / 2);
+const cabe = (p, x, y) => p.casas.every(([a, b]) => x + a >= 0 && x + a < COLS && y + b >= 0 && y + b < LINS && !grade[y + b][x + a]);
+
+// Todos os lugares em que a peça cabe e fica apoiada, até embaixo de outras peças.
+function acharLugares(p) {
+  const l = [];
+  for (let x = 0; x <= COLS - p.l; x++) {
+    let livre = true;
+    for (let y = 0; y <= LINS - p.a; y++) {
+      const c = cabe(p, x, y);
+      if (!c) livre = false;
+      else if (!cabe(p, x, y + 1)) { l.push({ x, y, direto: livre }); livre = false; }
+    }
+  }
+  return l;
+}
+
+function proximaPeca() {
+  peca = fila.shift();
+  fila.push(novaPeca());
+  lugares = acharLugares(peca);
+  tempo = 0;
+  limite = Math.max(1.3, 6.5 - (nivel - 1) * 0.55);
+  if (!lugares.length) {
+    alvo = null;
+    tremer(14);
+    fimDeJogo(false, 'Não cabe mais nada!');
+    return;
+  }
+  irParaColuna(Math.floor((COLS - peca.l) / 2), 0);
+}
+
+// Vai para a coluna pedida; se não houver lugar nela, procura a mais próxima no sentido dado.
+function irParaColuna(x, sentido) {
+  const nela = c => lugares.filter(p => p.x === c);
+  for (let d = 0; d < COLS; d++) {
+    for (const c of sentido ? [x + d * sentido] : [x - d, x + d]) {
+      const l = nela(c);
+      if (l.length) { alvo = l.find(p => p.direto) || l[l.length - 1]; return true; }
+    }
+  }
+  return false;
+}
+
+function trocarAltura(sentido) {
+  const l = lugares.filter(p => p.x === alvo.x);
+  const i = l.indexOf(alvo) + sentido;
+  if (i >= 0 && i < l.length) { alvo = l[i]; som('clique'); }
+}
+
+function encaixar() {
+  const x0 = esquerdaDoPote();
+  for (const [a, b] of peca.casas) grade[alvo.y + b][alvo.x + a] = peca.cor;
+  faiscas(x0 + (alvo.x + peca.l / 2) * T, TOPO + (alvo.y + peca.a) * T, peca.cor, 8);
+  som('batida');
+  pontuar(1);
+  peca = null;
+  const cheias = [];
+  grade.forEach((l, y) => { if (l.every(Boolean)) cheias.push(y); });
+  if (!cheias.length) { proximaPeca(); return; }
+  limpando = { cheias, t: 0.3 };
+  const ganho = [0, 10, 30, 60, 100][cheias.length];
+  pontuar(ganho);
+  aviso = { t: 1.2, m: '+' + ganho };
+  som(cheias.length > 1 ? 'vitoria' : 'moeda');
+  tremer(4 + cheias.length * 3);
+  for (const y of cheias) for (let c = 0; c < COLS; c += 2) faiscas(x0 + (c + 0.5) * T, TOPO + (y + 0.5) * T, grade[y][c], 4);
+}
+
+function iniciar() {
+  grade = Array.from({ length: LINS }, () => Array(COLS).fill(null));
+  linhasFeitas = 0; nivel = 1; limpando = null; repetir = 0; aviso = null; relogio = 0;
+  estrelas = Array.from({ length: 60 }, (_, i) => ({ x: (i * 0.618) % 1, y: (i * 0.379) % 1, r: 1 + i % 3 * 0.6 }));
+  fila = [novaPeca(), novaPeca(), novaPeca()];
+  proximaPeca();
+}
+
+function tocarNaTela() {
+  const x0 = esquerdaDoPote();
+  if (!peca || toque.x < x0 || toque.x >= x0 + COLS * T) return;
+  const c = Math.floor((toque.x - x0) / T), r = (toque.y - TOPO) / T;
+  const antes = alvo;
+  irParaColuna(limitar(c - Math.floor((peca.l - 1) / 2), 0, COLS - peca.l), 0);
+  // Na coluna tocada, fica o lugar mais perto da altura do dedo.
+  for (const p of lugares) if (p.x === alvo.x && Math.abs(p.y + peca.a / 2 - r) < Math.abs(alvo.y + peca.a / 2 - r)) alvo = p;
+  if (alvo === antes) encaixar(); else som('clique');
+}
+
+function atualizar(dt) {
+  relogio += dt;
+  if (aviso && (aviso.t -= dt) <= 0) aviso = null;
+  if (naSala()) compartilhar({ linhas: linhasFeitas, alturas: Array.from({ length: COLS }, (_, c) => { const y = grade.findIndex(l => l[c]); return y < 0 ? 0 : LINS - y; }) });
+
+  if (limpando) {
+    limpando.t -= dt;
+    if (limpando.t > 0) return;
+    grade = grade.filter((_, y) => !limpando.cheias.includes(y));
+    while (grade.length < LINS) grade.unshift(Array(COLS).fill(null));
+    linhasFeitas += limpando.cheias.length;
+    nivel = 1 + Math.floor(linhasFeitas / 4);
+    limpando = null;
+    proximaPeca();
+    return;
+  }
+  if (!peca) return;
+
+  const lado = (tecla('direita') ? 1 : 0) - (tecla('esquerda') ? 1 : 0);
+  const agora = apertou('direita') || apertou('esquerda');
+  if (!lado) repetir = 0;
+  else {
+    repetir -= dt;
+    if (agora || repetir <= 0) { repetir = agora ? 0.25 : 0.08; irParaColuna(alvo.x + lado, lado); }
+  }
+  if (apertou('cima')) trocarAltura(-1);
+  if (apertou('baixo')) trocarAltura(1);
+  if (apertou('acao')) { encaixar(); return; }
+  if (toque.apertou) { tocarNaTela(); if (!peca || limpando) return; }
+
+  tempo += dt;
+  if (tempo >= limite) encaixar();
+}
+
+function bloco(x, y, t, cor, alfa) {
+  ctx.globalAlpha = alfa === undefined ? 1 : alfa;
+  retangulo(x + 1, y + 1, t - 2, t - 2, cor, 4);
+  retangulo(x + 3, y + 3, t - 6, t * 0.2, 'rgba(255,255,255,.45)', 2);
+  retangulo(x + 3, y + t * 0.78, t - 6, t * 0.12, 'rgba(0,0,0,.22)', 2);
+  ctx.globalAlpha = 1;
+}
+
+function desenharPote(x0) {
+  const l = COLS * T, a = LINS * T;
+  retangulo(x0 - 8, TOPO - 8, l + 16, a + 16, '#ff8fb1', 12);
+  retangulo(x0 - 3, TOPO - 3, l + 6, a + 6, '#171233', 6);
+  for (let c = 1; c < COLS; c++) linha(x0 + c * T, TOPO, x0 + c * T, TOPO + a, 'rgba(255,255,255,.06)', 1);
+  for (let y = 1; y < LINS; y++) linha(x0, TOPO + y * T, x0 + l, TOPO + y * T, 'rgba(255,255,255,.06)', 1);
+  grade.forEach((lin, y) => lin.forEach((cor, c) => {
+    if (!cor) return;
+    const some = limpando && limpando.cheias.includes(y);
+    bloco(x0 + c * T, TOPO + y * T, T, some ? '#ffffff' : cor, some ? Math.max(0, limpando.t / 0.3) : 1);
+  }));
+}
+
+function desenharPeca(x0) {
+  if (!peca || !alvo) return;
+  // A sombra marca o lugar escolhido.
+  for (const [a, b] of peca.casas) {
+    const x = x0 + (alvo.x + a) * T, y = TOPO + (alvo.y + b) * T;
+    ctx.globalAlpha = 0.28 + Math.sin(relogio * 6) * 0.08;
+    retangulo(x + 1, y + 1, T - 2, T - 2, peca.cor, 4);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 3, y + 3, T - 6, T - 6);
+  }
+  const y = alvo.y * Math.min(1, tempo / limite);
+  for (const [a, b] of peca.casas) bloco(x0 + (alvo.x + a) * T, TOPO + (y + b) * T, T, peca.cor, 0.92);
+}
+
+function desenharMini(p, x, y, t) {
+  for (const [a, b] of p.casas) bloco(x + (a - p.l / 2) * t, y + (b - p.a / 2) * t, t, p.cor);
+}
+
+function desenhar() {
+  limpar('#2b1f5c');
+  for (const e of estrelas) circulo(e.x * LARGURA, e.y * 300, e.r, 'rgba(255,255,255,' + (0.35 + 0.25 * Math.sin(relogio * 2 + e.x * 40)) + ')');
+  circulo(LARGURA * 0.1, 70, 34, '#ffe3a8');
+  circulo(LARGURA * 0.1 + 13, 62, 30, '#2b1f5c');
+  // Prédios ao fundo
+  for (let i = 0; i * 58 < LARGURA + 58; i++) retangulo(i * 58, 400 - (70 + (i * 47) % 90), 50, 170, '#3a2b78');
+  retangulo(0, 376, LARGURA, 24, '#1d1542');
+
+  const x0 = esquerdaDoPote(), xe = x0 - 170, xd = x0 + COLS * T + 20;
+  desenharPote(x0);
+  desenharPeca(x0);
+
+  // Painel da esquerda
+  retangulo(xe, 112, 150, 112, 'rgba(23,18,51,.85)', 12);
+  texto('Pontos', xe + 14, 130, 15, '#ffb9cf');
+  texto(pontos(), xe + 14, 156, 30, '#ffffff');
+  texto('Linhas ' + linhasFeitas, xe + 14, 186, 15, '#ffd23f');
+  texto('Nível ' + nivel, xe + 14, 207, 15, '#7ad3f0');
+  jogadores().slice(0, 3).forEach((o, i) => {
+    const h = o.dados && Array.isArray(o.dados.alturas) ? o.dados.alturas : [], y = 232 + i * 48;
+    retangulo(xe, y, 150, 44, 'rgba(23,18,51,.85)', 8);
+    for (let c = 0; c < COLS; c++) { const v = limitar(Number(h[c]) || 0, 0, LINS) * 2.2; retangulo(xe + 8 + c * 5, y + 40 - v, 4, v, o.cor); }
+    texto(String(o.nome || 'Jogador').slice(0, 9), xe + 66, y + 14, 13, '#ffffff');
+    texto(Number(o.pontos) || 0, xe + 66, y + 31, 14, '#ffd23f');
+  });
+
+  // Painel da direita
+  retangulo(xd, 32, 150, 204, 'rgba(23,18,51,.85)', 12);
+  texto('Próximas', xd + 75, 52, 15, '#ffb9cf', 'centro');
+  desenharMini(fila[0], xd + 75, 112, 19);
+  desenharMini(fila[1], xd + 75, 192, 13);
+
+  if (aviso) texto(aviso.m, x0 + COLS * T / 2, 150 - (1.2 - aviso.t) * 40, 40, '#ffffff', 'centro');
+}
+` },
 { id: 'corrida', title: 'Corrida do balão', desc: 'O balãozinho fugiu da festa. Pule os cactos e pegue as estrelas.', controls: 'Espaço, seta para cima ou toque para pular. Dá para pular duas vezes.', code: `// tela larga
 const CHAO = 330;
 let j, cactos, estrelas, vel, prox, proxEstrela, tempo;
