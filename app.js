@@ -27,7 +27,8 @@ const fechar = () => $('dlg').close();
 // play/<pessoa> guarda curtidas, partidas e recordes. Rascunhos: neste navegador e em data/users/<eu>.
 let db = null, eu = null, dono = false, podeGravar = true, nuvemPronta = false;
 const noClaude = !!window.claude?.use, temNuvem = !noClaude && !!(GAMEPARTY_NUVEM.projeto && GAMEPARTY_NUVEM.chave);
-let conectando = noClaude || temNuvem;
+const temMural = !noClaude && !temNuvem && !!GAMEPARTY_MURAL;
+let conectando = noClaude || temNuvem || temMural;
 let estantes = {}, partidas = {};
 let rascunhos = lembrar('rascunhos', {});
 let apelido = lembrar('apelido', '');
@@ -126,7 +127,7 @@ function catalogo() {
   const l = [];
   for (const [uid, e] of Object.entries(estantes)) for (const g of Array.isArray(e.items) ? e.items : []) {
     if (!g || !/^[a-z0-9]{4,20}$/.test(g.id)) continue;
-    l.push({ id: g.id, uid, key: uid + '~' + g.id, title: txt(g.title, 60) || 'Sem nome', desc: txt(g.desc, 300), controls: txt(g.controls, 300), from: txt(g.from, 100), nick: nickDe(uid) || txt(g.nick, 24) || 'Alguém', cover: capaValida(g.cover), at: Number(g.at) || 0, mod: Number(g.mod) || 0, ctl: ctlValido(g.ctl) });
+    l.push({ id: g.id, uid, key: uid + '~' + g.id, title: txt(g.title, 60) || 'Sem nome', desc: txt(g.desc, 300), controls: txt(g.controls, 300), from: txt(g.from, 100), nick: nickDe(uid) || txt(g.nick, 24) || 'Alguém', cover: capaValida(g.cover), at: Number(g.at) || 0, mod: Number(g.mod) || 0, ctl: ctlValido(g.ctl), ...(temMural ? { code: g.code, url: g.url, local: g.local } : {}) });
   }
   return [...l, ...daCasa];
 }
@@ -178,7 +179,8 @@ async function conectar() {
       db.doc('donos/' + eu).get().then(s => { dono = s.exists; }).catch(() => {});
       $('numero').textContent = 'Seu número nesta festa: ' + eu;
     }
-  } else return avisoDb('Você está vendo a versão sem servidor: os jogos que criar ficam neste navegador. Para passar um jogo adiante, use Mandar jogo, em Meus jogos.');
+  } else if (temMural) return buscarMural();
+  else return avisoDb('Você está vendo a versão sem servidor: os jogos que criar ficam neste navegador. Para passar um jogo adiante, use Mandar jogo, em Meus jogos.');
   const espera = setTimeout(() => avisoDb('Os jogos publicados estão demorando para carregar. Os da casa já funcionam.'), 10000);
   const falhou = () => { clearTimeout(espera); conectando = false; avisoDb('Não deu para carregar os jogos publicados agora. Os da casa continuam funcionando.'); };
   const ouvir = (nome, guardarEm) => db.collection(nome).onSnapshot(s => {
@@ -193,6 +195,54 @@ async function conectar() {
     s.docs.forEach(d => { const r = d.data(); if (typeof r?.code === 'string' && (r.at || 0) > (rascunhos[d.id]?.at || 0) && atual?.id !== d.id) rascunhos[d.id] = { ...r, id: d.id }; });
     guardar('rascunhos', rascunhos); atualizarListas();
   } catch (_) { /* ficam os deste navegador */ }
+}
+// ---------- jogos online pelo GitHub (mural.js) ----------
+async function buscarMural(forcar) {
+  try {
+    estantes = await jogosDoMural(await lerMural(GAMEPARTY_MURAL, forcar), desempacotar);
+    nuvemPronta = true; avisoDb('');
+  } catch (_) { avisoDb('Não deu para carregar agora os jogos que as pessoas deixaram online. Os da casa continuam funcionando.'); }
+  conectando = false;
+  // Só confia que um jogo online é este rascunho se ele foi mandado deste navegador.
+  let achou = false;
+  for (const r of Object.values(rascunhos)) if (r.enviado && noMural(r)?.mod >= r.enviado - 60000) { delete r.enviado; r.online = true; achou = true; }
+  if (achou) { guardar('rascunhos', rascunhos); recado('Seu jogo está online. Todo mundo já pode jogar.'); }
+  atualizarListas();
+}
+const noMural = r => temMural && (r.online || r.enviado) ? catalogo().find(g => g.local === r.id) : null;
+// Quem volta do GitHub vê o jogo aparecer sem atualizar a página.
+if (temMural) document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !Object.values(rascunhos).some(r => r.enviado > Date.now() - 1800000 || r.saindo > Date.now() - 1800000)) return;
+  for (const t of [1000, 8000, 30000]) setTimeout(() => { if (t === 1000 || Object.values(rascunhos).some(r => r.enviado)) buscarMural(true); }, t);
+});
+// Capa pequena, para o jogo inteiro caber no endereço que abre o GitHub.
+async function capinha(capa, q) {
+  const i = new Image(); i.src = capa; await i.decode();
+  const c = document.createElement('canvas'); c.width = 208; c.height = 130;
+  c.getContext('2d').drawImage(i, 0, 0, 208, 130);
+  return capaValida(c.toDataURL('image/webp', q));
+}
+async function mandarAoMural(r) {
+  const extra = { id: r.id, from: r.from || '' };
+  let url = null;
+  for (const q of [.6, .35, .15, 0]) {
+    const capa = q ? await capinha(r.cover, q).catch(() => null) : null;
+    url = enderecoDoMural(GAMEPARTY_MURAL, r.title, await empacotar(r, capa, extra)); if (url) break;
+  }
+  const cheio = await empacotar(r, r.cover, extra), copia = cheio.length < 60000 ? cheio : await empacotar(r, null, extra);
+  if (!url && copia.length > 65000) return dialogo('<h2>Jogo grande demais</h2><p>Este jogo não cabe para ficar online. Você ainda pode mandar o arquivo para amigos, em <b>Meus jogos</b>, no botão <b>Mandar jogo</b>.</p><div class="linha"><button class="cheio">Entendi</button></div>');
+  dialogo(`<h2>Falta confirmar no GitHub</h2><ol class="passos"><li>Toque em <b>Abrir o GitHub</b> e entre na sua conta. Se não tiver, criar é grátis.</li><li>${url ? 'A página já abre preenchida. Se vier em branco, cole: o jogo foi copiado.' : 'Apague o texto que aparece e cole: o jogo foi copiado.'}</li><li>Toque no botão verde, <b>Create</b>, e volte aqui.</li></ol>
+    <p class="miudo">Todos poderão ver o seu nome de usuário do GitHub e o código do jogo.</p><div class="linha"><a class="botao cheio" id="d-github" target="_blank" rel="noopener" href="${esc(url || enderecoDoMural(GAMEPARTY_MURAL, r.title, ''))}">Abrir o GitHub</a><button value="cancelar">Cancelar</button></div>`);
+  $('d-github').onclick = () => {
+    navigator.clipboard?.writeText(copia).catch(() => {});
+    r.enviado = Date.now(); r.pub = marcaDe(r); guardar('rascunhos', rascunhos); fechar(); atualizarListas();
+    if (location.hash !== '#meus-jogos') setTimeout(() => { location.hash = 'meus-jogos'; }, 300);
+  };
+}
+function tirarDoMural(r) {
+  const g = noMural(r); if (!g) return;
+  dialogo(`<h2>Tirar ${esc(g.title)} do ar?</h2><p>Abra a página do jogo no GitHub, com a mesma conta que você usou, e toque em <b>Close issue</b>, no fim da página. O jogo sai do site em alguns minutos e continua salvo aqui.</p><div class="linha"><a class="botao cheio" id="d-github" target="_blank" rel="noopener" href="${esc(g.url)}">Abrir o GitHub</a><button value="cancelar">Cancelar</button></div>`);
+  $('d-github').onclick = () => { r.saindo = Date.now(); guardar('rascunhos', rascunhos); fechar(); };
 }
 function avisoDb(m) { $('aviso-db').textContent = m; $('aviso-db').hidden = !m; }
 
@@ -416,13 +466,15 @@ function atualizarListas() {
   const meus = Object.values(rascunhos).sort((a, b) => (b.at || 0) - (a.at || 0));
   // Publicados em outro aparelho e sem rascunho aqui.
   const soPub = catalogo().filter(g => g.uid === eu && !rascunhos[g.id]);
-  trocar($('meus'), meus.map(r => `<div class="cartao">${fotoHtml({ title: r.title, cover: capaValida(r.cover) })}<strong>${esc(r.title || 'Sem nome')}</strong><span class="miudo">${!pub.has(r.id) ? 'Rascunho' : r.pub && r.pub !== marcaDe(r) ? 'Publicado. Suas últimas mudanças no jogo ainda não foram publicadas' : 'Publicado'}</span>
-    <div class="linha">${botoes(r.id)}${pub.has(r.id) ? `<button data-ver="${esc(r.id)}">Jogar</button>` : ''}<button data-codigo="${esc(r.id)}">Mandar jogo</button><button data-apagar="${esc(r.id)}">Apagar</button></div></div>`).join('')
+  trocar($('meus'), meus.map(r => `<div class="cartao">${fotoHtml({ title: r.title, cover: capaValida(r.cover) })}<strong>${esc(r.title || 'Sem nome')}</strong><span class="miudo">${temMural ? estadoNoMural(r) : !pub.has(r.id) ? 'Rascunho' : r.pub && r.pub !== marcaDe(r) ? 'Publicado. Suas últimas mudanças no jogo ainda não foram publicadas' : 'Publicado'}</span>
+    <div class="linha">${botoes(r.id)}${pub.has(r.id) ? `<button data-ver="${esc(r.id)}">Jogar</button>` : ''}${noMural(r) ? `<button data-ver="${esc(noMural(r).id)}">Jogar</button><button data-tirar="${esc(r.id)}">Tirar do ar</button>` : ''}<button data-codigo="${esc(r.id)}">Mandar jogo</button><button data-apagar="${esc(r.id)}">Apagar</button></div></div>`).join('')
     + soPub.map(g => `<div class="cartao">${fotoHtml(g)}<strong>${esc(g.title)}</strong><span class="miudo">Publicado</span><div class="linha">${botoes(g.id)}<button data-ver="${g.id}">Jogar</button></div></div>`).join('')
     || '<div class="vazio"><h2>Seu primeiro jogo começa aqui</h2><p>Descreva uma ideia para o Claude ou escreva o código você mesmo.</p><button class="cheio" data-novo>Criar jogo</button></div>');
   if (vista === 'jogo') atualizarJogo();
   if (vista === 'amigos') desenharAmigos();
 }
+const estadoNoMural = r => noMural(r) ? (r.enviado ? 'Online. A mudança que você mandou ainda não chegou' : r.pub && r.pub !== marcaDe(r) ? 'Online. Suas últimas mudanças no jogo ainda não foram publicadas' : 'Online para todos')
+  : r.enviado ? 'Esperando você confirmar no GitHub' : 'Só neste aparelho';
 $('busca').oninput = $('ordem').onchange = atualizarListas;
 
 $('meus').onclick = async e => {
@@ -432,10 +484,11 @@ $('meus').onclick = async e => {
   if (d.editar) return editarJogo(d.editar);
   if (d.dados) return editarDados(d.dados);
   if (d.ver) { location.hash = 'jogo-' + d.ver; return; }
+  if (d.tirar) return tirarDoMural(rascunhos[d.tirar]);
   if (d.codigo) return mandarJogo(rascunhos[d.codigo]);
   if (d.apagar) {
     const r = rascunhos[d.apagar], publicado = (estantes[eu]?.items || []).some(g => g.id === d.apagar);
-    dialogo(`<h2>Apagar ${esc(r.title || 'este jogo')}?</h2><p>${publicado ? 'Ele também sai da festa e ninguém mais poderá jogar.' : 'O código será perdido.'}</p><div class="linha"><button class="cheio" value="ok">Apagar jogo</button><button value="cancelar">Cancelar</button></div>`, async () => {
+    dialogo(`<h2>Apagar ${esc(r.title || 'este jogo')}?</h2><p>${publicado ? 'Ele também sai da festa e ninguém mais poderá jogar.' : noMural(r) ? 'O jogo some deste aparelho, mas continua online. Para sair do site também, use antes Tirar do ar.' : 'O código será perdido.'}</p><div class="linha"><button class="cheio" value="ok">Apagar jogo</button><button value="cancelar">Cancelar</button></div>`, async () => {
       try {
         if (publicado) await despublicar(eu, r.id);
         if (noClaude && db && eu && podeGravar) await db.doc(`data/users/${eu}/${r.id}`).delete();
@@ -518,9 +571,14 @@ async function despublicar(uid, id) {
 // O jogo vira um texto GAMEPARTY2:<gzip em base64>:FIM. Vai em arquivo, com a capa, ou copiado, sem ela, para ficar curto.
 // GAMEPARTY1, sem compressão, é o formato antigo e continua abrindo.
 const paraBase64 = b => { let s = ''; b.forEach(c => { s += String.fromCharCode(c); }); return btoa(s); };
-const passar = async (b, fluxo) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(fluxo)).arrayBuffer());
-async function empacotar(r, comCapa) {
-  const b = new TextEncoder().encode(JSON.stringify({ title: r.title, desc: r.desc, controls: r.controls, code: r.code, cover: comCapa ? r.cover : null, ctl: ctlValido(r.ctl), nick: apelido }));
+// O limite evita que um texto pequeno, feito de má-fé, vire centenas de megabytes ao abrir.
+const passar = async (b, fluxo) => {
+  const l = new Blob([b]).stream().pipeThrough(fluxo).getReader(), partes = []; let n = 0;
+  for (let p; !(p = await l.read()).done;) { n += p.value.length; if (n > 4e6) { l.cancel().catch(() => {}); throw new Error('grande demais'); } partes.push(p.value); }
+  return new Uint8Array(await new Blob(partes).arrayBuffer());
+};
+async function empacotar(r, capa, extra) {
+  const b = new TextEncoder().encode(JSON.stringify({ title: r.title, desc: r.desc, controls: r.controls, code: r.code, cover: capa || null, ctl: ctlValido(r.ctl), nick: apelido, ...extra }));
   return window.CompressionStream ? 'GAMEPARTY2:' + paraBase64(await passar(b, new CompressionStream('gzip'))) + ':FIM' : 'GAMEPARTY1:' + paraBase64(b);
 }
 // Aceita recado antes e depois, aspas e quebras de linha que os aplicativos de mensagem colocam.
@@ -542,7 +600,7 @@ async function desempacotar(t) {
 const nomeDoArquivo = r => (r.title || 'jogo').normalize('NFD').replace(/[^\w ]/g, '').trim().replace(/\s+/g, '-').slice(0, 40).toLowerCase() + '-gameparty.txt';
 async function mandarJogo(r, motivo = '') {
   // Tudo pronto antes do toque: o navegador só deixa compartilhar e copiar logo depois dele.
-  const [inteiro, curto, salvarNoClaude] = await Promise.all([empacotar(r, true), empacotar(r, false), noClaude ? limiteDeTempo(window.claude.use('downloads'), 3000).catch(() => null) : null]);
+  const [inteiro, curto, salvarNoClaude] = await Promise.all([empacotar(r, r.cover), empacotar(r, null), noClaude ? limiteDeTempo(window.claude.use('downloads'), 3000).catch(() => null) : null]);
   const arquivo = new File([inteiro], nomeDoArquivo(r).replace(/^-/, 'jogo-'), { type: 'text/plain' });
   const compartilha = !noClaude && !!navigator.canShare?.({ files: [arquivo] }), temArquivo = !noClaude || !!salvarNoClaude;
   dialogo(`<h2>Mandar o jogo</h2>${motivo ? `<p>${motivo}</p>` : ''}<p>${temArquivo ? (compartilha ? 'Escolha para quem mandar o arquivo do jogo.' : 'Salve o arquivo do jogo e mande como documento, pelo WhatsApp ou por e-mail.') : 'Copie o jogo e cole em uma mensagem.'} Quem receber abre no Gameparty, em <b>Meus jogos</b>, no botão <b>Abrir jogo recebido</b>.</p>
@@ -961,12 +1019,14 @@ function abrirMontar(r) {
     b.onclick = () => {
       // Começa do meu desenho ou do que está escolhido; Limpar tudo deixa a folha em branco.
       const v = $('dlg-corpo').querySelector(`[name=${p}]:checked`).value;
-      abrirDesenho(TITULOS[p], artes[p] || PECAS[p][v][1], l => { artes[p] = l; caixa.querySelector('svg')?.remove(); meu.insertAdjacentHTML('afterend', pixelSvg(l)); meu.checked = true; ver(); });
+      abrirDesenho(TITULOS[p], artes[p] || PECAS[p][v][1], l => { artes[p] = l; caixa.querySelector('svg')?.remove(); meu.insertAdjacentHTML('afterend', pixelSvg(l)); meu.checked = true; ver(); }, artes[p] ? 0 : folhaPreferida());
     };
   });
   $('d-sorte').onclick = () => $('dlg-corpo').querySelectorAll('.pecas').forEach(g => { if (g.querySelector('[name=dificuldade]')) return; sorte([...g.querySelectorAll('input:not([value=meu])')]).checked = true; });
 }
 // Desenhos em pixel do jogo aberto, qualquer que seja o jeito como ele foi feito.
+// Desenho novo começa em 16 por 16 ou no último tamanho que a pessoa escolheu.
+const folhaPreferida = () => { const n = lembrar('folha', 16); return Object.hasOwn(FOLHAS, n) ? +n : 16; };
 const NOMES_DESENHO = { HEROI: ['heroi', 'Personagem'], ITEM: ['item', 'O que ele pega'], INIMIGO: ['inimigo', 'De quem ele foge'], VIDA: ['', 'Vida'] };
 $('e-desenhos').onclick = () => {
   if (!atual || pedindo) return;
@@ -981,9 +1041,13 @@ $('e-desenhos').onclick = () => {
       // Em jogo montado, o desenho vira a peça escolhida; assim ele continua lá ao mudar as outras.
       const inteiro = peca && r.code === montarJogo(r.montar).code;
       if (inteiro) { r.montar = escolhasValidas({ ...r.montar, [peca]: 'meu', arte: { ...r.montar.arte, [peca]: novo } }); porCodigo(montarJogo(r.montar).code); }
-      else porCodigo(r.code.slice(0, d.inicio) + escreverDesenho(novo) + r.code.slice(d.fim));
+      else {
+        const code = r.code.slice(0, d.inicio) + escreverDesenho(novo) + r.code.slice(d.fim), certo = manterTamanho(code, d.nome, d.linhas[0].length, novo[0].length);
+        porCodigo(certo || code);
+        if (!certo) { fechar(); rodar(); return recado('Desenho salvo. Como você mudou os quadradinhos, ele pode aparecer maior ou menor neste jogo.'); }
+      }
       fechar(); rodar(); recado('Desenho salvo.');
-    });
+    }, peca && r.montar[peca] !== 'meu' ? folhaPreferida() : 0);
   }; });
 };
 $('e-montar').onclick = () => { if (atual?.montar && !pedindo) abrirMontar(atual); };
@@ -1211,18 +1275,26 @@ $('e-publicar').onclick = async () => {
   if (!capa && !r.cover) return recado('Rode o jogo primeiro: a imagem dele vira a capa.');
   if (capa && !(r.capaMinha && r.cover)) r.cover = capa;
   salvarRascunho(r);
-  if (!db || !eu || !podeGravar) return mandarJogo(r, db && noClaude ? 'Sua conta pode jogar aqui, mas só quem o dono da página convidou como editor publica.' : 'Aqui não há conexão com a festa para publicar. Seu jogo está salvo neste aparelho.');
-  const ja = (estantes[eu]?.items || []).some(g => g.id === r.id);
+  const online = temMural || (db && eu && podeGravar);
+  if (!online) return mandarJogo(r, db && noClaude ? 'Sua conta pode jogar aqui, mas só quem o dono da página convidou como editor publica.' : 'Aqui não há conexão com a festa para publicar. Seu jogo está salvo neste aparelho.');
+  dialogo(`<h2>Quem vai poder jogar?</h2><div class="caminhos"><button type="button" id="d-online" class="cheio"><b>Todo mundo</b><span>O jogo fica online, na lista do Gameparty.${temMural ? ' Precisa de uma conta grátis no GitHub.' : ''}</span></button>
+    <button type="button" id="d-amigos"><b>Só meus amigos</b><span>Você manda o arquivo do jogo para quem quiser. Ele não aparece na lista.</span></button></div><div class="linha"><button>Cancelar</button></div>`);
+  $('d-online').onclick = () => publicarOnline(r);
+  $('d-amigos').onclick = () => mandarJogo(r, noMural(r) || (estantes[eu]?.items || []).some(g => g.id === r.id) ? 'Este jogo também está online para todos.' : '');
+};
+function publicarOnline(r) {
+  const ja = !!noMural(r) || (estantes[eu]?.items || []).some(g => g.id === r.id);
   dialogo(`<h2>${ja ? 'Atualizar o jogo' : 'Publicar na festa'}</h2><span class="foto"><img src="${esc(r.cover)}" alt="Capa do jogo"></span>
     <label>Nome do jogo<input id="d-titulo" maxlength="60" required value="${esc(r.title)}"></label>
     <label>Descrição<textarea id="d-desc" maxlength="300" rows="2">${esc(r.desc)}</textarea></label>
     <label>Como jogar<input id="d-controles" maxlength="300" value="${esc(r.controls)}"></label>
     <label>Seu apelido, que todos vão ver<input id="d-apelido" maxlength="24" required value="${esc(apelido)}"></label>
     <p class="miudo">Quem abre esta página pode jogar e copiar o código para fazer outra versão.</p><p id="d-erro" role="alert"></p>
-    <div class="linha"><button class="cheio" value="ok">${ja ? 'Atualizar' : 'Publicar'}</button><button value="cancelar">Cancelar</button></div>`, async (f, b) => {
+    <div class="linha"><button class="cheio" value="ok">${temMural ? 'Continuar' : ja ? 'Atualizar' : 'Publicar'}</button><button value="cancelar">Cancelar</button></div>`, async (f, b) => {
     r.title = $('d-titulo').value.trim(); r.desc = $('d-desc').value.trim(); r.controls = $('d-controles').value.trim(); apelido = $('d-apelido').value.trim();
     if (!r.title || !apelido) { $('d-erro').textContent = 'Preencha o nome do jogo e o apelido.'; return; }
     guardar('apelido', apelido); $('e-titulo').value = r.title; salvarRascunho(r);
+    if (temMural) { b.disabled = true; return mandarAoMural(r); }
     b.disabled = true; b.textContent = 'Publicando';
     try {
       const d = db.doc('games/' + eu), corpo = (await d.get()).data() || {}, itens = corpo.items || [], velho = itens.find(g => g.id === r.id);
@@ -1239,7 +1311,7 @@ $('e-publicar').onclick = async () => {
       $('d-erro').textContent = e?.cheio ? 'Sua estante está cheia. Apague um jogo antigo para publicar este.' : e?.code === 'quota_exceeded' ? 'O espaço da festa acabou. O dono da página precisa retirar alguns jogos.' : e?.code === 'invalid_argument' ? 'Sua conta não pode publicar aqui. Use Mandar jogo, em Meus jogos.' : 'Não deu para publicar agora. Seu jogo está salvo.';
     }
   });
-};
+}
 
 // ---------- navegação ----------
 let vista = '';

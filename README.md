@@ -15,10 +15,16 @@ O Gameparty roda em dois lugares, cada um com o seu catálogo:
 
 | | Página no claude.ai | Site (GitHub Pages) |
 |---|---|---|
-| Quem publica | dono e convidados como Editor | qualquer pessoa, sem convite nem cadastro |
+| Quem publica | dono e convidados como Editor | qualquer pessoa com conta grátis no GitHub, ou sem conta se o Firebase for ligado |
 | Claude | responde dentro da página | copiar o pedido e colar a resposta |
 
-Sem `config.js` preenchido, o site guarda os jogos só no navegador de cada um.
+Ver e jogar nunca pede conta. Ao **Publicar**, a pessoa escolhe entre **Todo mundo** e **Só meus amigos** (arquivo).
+
+## Jogos online pelo GitHub
+
+Sem Firebase, `mural.js` usa as issues deste repositório: **Todo mundo** abre uma issue já preenchida com o jogo, e o site
+lista as issues abertas. Mandar de novo atualiza o jogo; fechar a issue mais nova tira do ar. O dono do repositório tira um
+jogo impróprio fechando a issue dele. Curtidas e recordes, nesse modo, ficam só no aparelho de cada um.
 
 ## Editar um jogo
 
@@ -34,7 +40,8 @@ junta as escolhas em um código comum, que também pode ser mudado no estúdio. 
 ## Desenhar os personagens
 
 `desenho.js` é o editor de quadradinhos. Abre em **Montar sem IA** (**Desenhar o meu**) e no estúdio, em **Desenhos**, que
-acha no código as listas de pixel art e deixa mudar cada uma, também em jogos programados ou feitos pelo Claude.
+acha no código as listas de pixel art e deixa mudar cada uma, também em jogos programados ou feitos pelo Claude. A folha começa em 16 por 16 e a pessoa pode
+trocar (8 a 32); `manterTamanho` ajusta o código para o personagem ocupar o mesmo espaço no jogo.
 
 ## Mandar um jogo
 
@@ -57,7 +64,9 @@ mais pontos. Para os jogadores se verem na tela, o jogo usa `compartilhar()` e `
 No claude.ai a ligação é a da própria página (capacidade `room`). No site é a mesma do Comila, `comila/online.js`,
 que não depende do Firebase.
 
-## Ligar a publicação aberta
+## Ligar o Firebase (opcional)
+
+Com ele, publicar não pede conta e curtidas, recordes e amigos passam a valer entre aparelhos.
 
 1. Em https://console.firebase.google.com crie um projeto (o plano grátis, Spark, serve).
 2. Em **Authentication**, ative o método **Anônimo**. Em **Settings > Authorized domains**, adicione o domínio do site.

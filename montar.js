@@ -400,9 +400,9 @@ function desenhar() {
 // Só aceita escolhas que existem; o que faltar fica com a primeira opção.
 function escolhasValidas(o) {
   const e = { tipo: Object.hasOwn(TIPOS_DE_JOGO, o?.tipo) ? o.tipo : 'corrida' };
-  // Desenhos da própria pessoa: só entram com o tamanho certo e as letras das cores.
+  // Desenhos da própria pessoa: só entram quadrados, num tamanho de folha que existe, e as letras das cores.
   e.arte = {};
-  for (const [p, n] of [['heroi', 10], ['item', 8], ['inimigo', 8]]) { const l = o?.arte?.[p]; if (Array.isArray(l) && l.length === n && l.every(s => typeof s === 'string' && s.length === n && /^[.PBVRLAGCZMNKX]+$/.test(s))) e.arte[p] = l; }
+  for (const p of ['heroi', 'item', 'inimigo']) { const l = o?.arte?.[p], n = l?.length; if (Array.isArray(l) && Object.hasOwn(FOLHAS, n) && l.every(s => typeof s === 'string' && s.length === n && /^[.PBVRLAGCZMNKX]+$/.test(s))) e.arte[p] = l; }
   for (const p in PECAS) e[p] = o?.[p] === 'meu' && e.arte[p] ? 'meu' : Object.hasOwn(PECAS[p], o?.[p]) ? o[p] : p === 'dificuldade' ? 'medio' : Object.keys(PECAS[p])[0];
   return e;
 }
@@ -411,7 +411,7 @@ function montarJogo(o) {
   const MEUS = { heroi: 'Meu herói', item: 'Prêmios', inimigo: 'Inimigos' };
   const p = n => e[n] === 'meu' ? [MEUS[n], e.arte[n]] : PECAS[n][e[n]], arte = l => '[\n  ' + l.map(x => "'" + x + "'").join(',\n  ') + '\n]';
   const [, ritmo, vidas] = p('dificuldade'), nome = p('heroi')[0];
-  const code = `// tela larga
+  let code = `// tela larga
 // Jogo montado no Gameparty, sem IA. Mude os números, as cores e os desenhos à vontade.
 const RITMO = ${ritmo}; // mais alto, mais difícil
 const VIDAS = ${vidas};
@@ -429,5 +429,9 @@ function enfeite(x) {
   ${p('cena')[2]}
 }
 ${BASE_MONTADA}${regras}`;
+  // As peças prontas têm 10 quadradinhos (personagem) ou 8 (o resto); as desenhadas em outra folha ocupam o mesmo espaço.
+  const lado = n => p(n)[1].length;
+  if (lado('item') !== 8 || lado('inimigo') !== 8) code = code.replace('pixel(c.mau ? INIMIGO : ITEM, c.x, c.y, c.l / 8)', 'if (c.mau) pixel(INIMIGO, c.x, c.y, c.l / 8); else pixel(ITEM, c.x, c.y, c.l / 8)');
+  for (const [n, base] of [['heroi', 10], ['item', 8], ['inimigo', 8]]) code = manterTamanho(code, n.toUpperCase(), base, lado(n)) || code;
   return { title: `${nome}: ${TIPOS_DE_JOGO[e.tipo][0].toLowerCase()}`, desc: `${desc}: ${nome.toLowerCase()}, ${p('item')[0].toLowerCase()} e ${p('inimigo')[0].toLowerCase()}.`, controls, code };
 }

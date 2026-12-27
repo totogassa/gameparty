@@ -132,9 +132,11 @@ function MOTOR(codigo, trocas) {
     pixel(linhas, a, b, tam, espelhar, paleta) {
       const p = paleta ? Object.assign({}, PALETA, paleta) : PALETA; tam = tam || 4;
       linhas.forEach((l, j) => {
-        for (let i = 0; i < l.length; i++) {
+        // Quadradinhos vizinhos da mesma cor saem de uma vez só: desenho grande não pesa no celular.
+        for (let i = 0, n; i < l.length; i += n) {
+          for (n = 1; l[i + n] === l[i];) n++;
           const cor = p[l[i]]; if (!cor) continue;
-          x.fillStyle = cor; x.fillRect(a + (espelhar ? l.length - 1 - i : i) * tam, b + j * tam, tam + 0.4, tam + 0.4);
+          x.fillStyle = cor; x.fillRect(a + (espelhar ? l.length - n - i : i) * tam, b + j * tam, n * tam + 0.4, tam + 0.4);
         }
       });
     },
