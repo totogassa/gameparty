@@ -15,16 +15,22 @@ O Gameparty roda em dois lugares, cada um com o seu catálogo:
 
 | | Página no claude.ai | Site (GitHub Pages) |
 |---|---|---|
-| Quem publica | dono e convidados como Editor | qualquer pessoa com conta grátis no GitHub, ou sem conta se o Firebase for ligado |
+| Quem publica | dono e convidados como Editor | qualquer pessoa, com um nome de usuário do Gameparty |
 | Claude | responde dentro da página | copiar o pedido e colar a resposta |
 
-Ver e jogar nunca pede conta. Ao **Publicar**, a pessoa escolhe entre **Todo mundo** e **Só meus amigos** (arquivo).
+Ao **Publicar**, a pessoa escolhe entre **Todo mundo** e **Só meus amigos** (os amigos do Gameparty veem o jogo na hora).
 
-## Jogos online pelo GitHub
+## Perfis, amizades e jogos do site
 
-Sem Firebase, `mural.js` usa as issues deste repositório: **Todo mundo** abre uma issue já preenchida com o jogo, e o site
-lista as issues abertas. Mandar de novo atualiza o jogo; fechar a issue mais nova tira do ar. O dono do repositório tira um
-jogo impróprio fechando a issue dele. Curtidas e recordes, nesse modo, ficam só no aparelho de cada um.
+`rede.js` guarda tudo em servidores públicos do protocolo Nostr, listados em `config.js`. Não há conta nem senha: cada
+navegador cria um segredo (`gp.segredo`), e o que a pessoa grava vai assinado com ele (`assinatura.js`). O segredo pode ser
+levado para outro aparelho em **Criar perfil > Usar meu perfil em outro aparelho**; se for perdido, o perfil não volta.
+
+- Público: nome, tag, lista de amigos, curtidas, recordes e os jogos para **Todo mundo**.
+- Embaralhado, só os amigos abrem: jogos **Só para amigos** e onde a pessoa está jogando.
+- Cada navegador guarda uma cópia do que é da pessoa e manda de novo ao servidor que perder algo.
+
+`mural.js` ainda mostra os jogos publicados como issues do GitHub, do jeito antigo, e lê os pedidos de retirada.
 
 ## Editar um jogo
 
@@ -46,7 +52,7 @@ trocar (8 a 32); `manterTamanho` ajusta o código para o personagem ocupar o mes
 ## Mandar um jogo
 
 **Mandar jogo**, em **Meus jogos**, gera um arquivo `.txt` com o jogo inteiro, ou um texto curto para colar em uma
-mensagem. Quem recebe usa **Abrir jogo recebido**. Funciona sem Firebase.
+mensagem. Quem recebe usa **Abrir jogo recebido**. Serve de cópia de segurança; para amigos, basta publicar para eles.
 
 ## Controles de cada jogo
 
@@ -66,7 +72,7 @@ que não depende do Firebase.
 
 ## Ligar o Firebase (opcional)
 
-Com ele, publicar não pede conta e curtidas, recordes e amigos passam a valer entre aparelhos.
+Troca os servidores públicos por um banco só seu, com regras próprias. O site funciona sem ele.
 
 1. Em https://console.firebase.google.com crie um projeto (o plano grátis, Spark, serve).
 2. Em **Authentication**, ative o método **Anônimo**. Em **Settings > Authorized domains**, adicione o domínio do site.
@@ -77,7 +83,13 @@ Com ele, publicar não pede conta e curtidas, recordes e amigos passam a valer e
 
 ## Tirar jogos impróprios
 
-Como qualquer um publica, alguém precisa cuidar da festa. Abra o site, veja em **Meus jogos** o
+Como qualquer um publica, alguém precisa cuidar da festa. Na página do jogo, **Denunciar** abre uma issue já preenchida. Se
+quem cria a issue é o dono do repositório, o jogo (ou tudo daquela pessoa) some do site em alguns minutos; se é outra
+pessoa, o dono recebe o aviso e faz o mesmo. Fechar a issue devolve o jogo.
+
+### Com o Firebase
+
+Abra o site, veja em **Meus jogos** o
 "Seu número nesta festa" e, no Firestore, crie a coleção `donos` com um documento cujo ID é esse
 número. O botão **Tirar da festa** passa a aparecer nos jogos dos outros. O número vale para aquele
 navegador: limpar os dados do site cria outro.

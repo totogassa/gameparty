@@ -1,7 +1,5 @@
-// Mural: o jeito de deixar um jogo online no site sem Firebase. Cada jogo é uma "issue" aberta no repositório do GitHub,
-// com o mesmo texto GAMEPARTY2 de Mandar jogo. Quem publica usa a própria conta do GitHub; ver e jogar não pede conta.
-// Mandar de novo o mesmo jogo atualiza; fechar a issue mais nova tira do ar.
-const MURAL_URL_MAXIMA = 7600; // o GitHub recusa endereços a partir de uns 8 mil caracteres
+// Issues do repositório do GitHub. Servem para duas coisas: mostrar os jogos que foram publicados por lá, no jeito antigo,
+// e deixar o dono do repositório tirar do site um jogo impróprio, com uma issue que tem GPTIRA:<pessoa> ou GPTIRA:<pessoa>~<jogo>.
 
 async function lerMural(repo, forcar) {
   const issues = [], guardado = await self.caches?.open('gp-mural').catch(() => null);
@@ -20,13 +18,20 @@ async function lerMural(repo, forcar) {
     issues.push(...lista);
     if (lista.length < 100) break;
   }
-  return issues.filter(i => !i.pull_request && i.user && /GAMEPARTY[12]:/.test(i.body || '')).sort((a, b) => a.number - b.number);
+  return issues.filter(i => !i.pull_request && i.user).sort((a, b) => a.number - b.number);
+}
+
+// O que o dono do repositório mandou tirar. Fechar a issue devolve o jogo.
+function tiradosDoMural(repo, issues) {
+  const dono = repo.split('/')[0].toLowerCase(), tirados = new Set();
+  for (const i of issues) if (i.state === 'open' && String(i.user.login).toLowerCase() === dono) for (const m of (i.body || '').matchAll(/GPTIRA:([0-9a-f]{64}(?:~[a-z0-9]{4,20})?)/g)) tirados.add(m[1]);
+  return tirados;
 }
 
 // Junta as issues do mesmo jogo da mesma conta e devolve { conta: { items } }, como as estantes do banco.
-async function jogosDoMural(issues, abrir) {
+async function jogosDoMural(repo, issues, abrir) {
   const grupos = new Map(), estantes = {};
-  await Promise.all(issues.map(async i => { try { i.jogo = await abrir(i.body); } catch (_) { /* texto quebrado: fica de fora */ } }));
+  await Promise.all(issues.map(async i => { if (/GAMEPARTY[12]:/.test(i.body || '')) try { i.jogo = await abrir(i.body); } catch (_) { /* texto quebrado: fica de fora */ } }));
   for (const i of issues) {
     if (!i.jogo) continue;
     const k = i.user.id + '~' + (typeof i.jogo.id === 'string' ? i.jogo.id : '#' + i.number);
@@ -36,14 +41,7 @@ async function jogosDoMural(issues, abrir) {
   for (const l of grupos.values()) {
     const i = l[l.length - 1], j = i.jogo; if (i.state !== 'open' || j.code.length > 200000) continue;
     const itens = (estantes['gh' + i.user.id] ??= { items: [] }).items; if (itens.length >= 60) continue;
-    itens.push({ id: 'mural' + l[0].number, local: j.id, title: j.title, desc: j.desc, controls: j.controls, from: j.from, nick: j.nick, cover: j.cover, ctl: j.ctl, code: j.code, at: Date.parse(l[0].created_at) || 0, mod: Date.parse(i.created_at) || 0, url: `https://github.com/${GAMEPARTY_MURAL}/issues/${Number(i.number)}` });
+    itens.push({ id: 'mural' + l[0].number, local: j.id, title: j.title, desc: j.desc, controls: j.controls, from: j.from, nick: j.nick, cover: j.cover, ctl: j.ctl, code: j.code, at: Date.parse(l[0].created_at) || 0, mod: Date.parse(i.created_at) || 0, url: `https://github.com/${repo}/issues/${Number(i.number)}` });
   }
   return estantes;
-}
-
-// O endereço que abre a página do GitHub já preenchida. Devolve null quando o jogo não cabe no endereço.
-function enderecoDoMural(repo, titulo, pacote) {
-  const corpo = pacote ? `Jogo do Gameparty. Não mude o texto abaixo: ele é o jogo.\n\n${pacote}` : 'Apague esta linha e cole aqui o jogo, que já foi copiado.';
-  const url = `https://github.com/${repo}/issues/new?title=${encodeURIComponent('Jogo: ' + titulo)}&body=${encodeURIComponent(corpo)}`;
-  return url.length <= MURAL_URL_MAXIMA ? url : null;
 }
