@@ -93,8 +93,11 @@ navegador: limpar os dados do site cria outro.
 
 Quem joga um jogo grátis ganha 1 de ouro a cada 6 segundos, só enquanto mexe no jogo. Ao publicar, ou em **Nome e capa**, o autor
 pode pôr um preço de até 9999; quem compra joga para sempre. O saldo é `ouro.ganho` mais
-`ouro.vendas` menos a soma de `compras`, no registro `play` da pessoa. `vendas` sai das `compras` dos outros: cada um lê os
+`ouro.vendas` menos a soma de `compras` e `presentes`, no registro `play` da pessoa. `vendas` sai das `compras` e dos `presentes` dos outros: cada um lê os
 perfis públicos e soma o que pagaram pelos seus jogos. É só brincadeira: a conta é feita no navegador de cada um, então alguém que entende de programação consegue burlar.
+
+**Dar de presente** (só em jogos com preço): quem dá paga e grava `presentes { para~autor~jogo: preço }`; o jogo abre para o amigo,
+que guarda em `recebidos { autor~jogo: quem deu }`. Só vale entre amigos do Gameparty, e o autor recebe como em uma venda.
 
 ## Antes de cada commit
 

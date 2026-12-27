@@ -151,18 +151,16 @@ const meu = campo => (eu && partidas[eu] ? partidas[eu][campo] : minhas[campo]) 
 
 // ---------- ouro ----------
 // É de brincadeira, sem dinheiro de verdade. No perfil de cada um ficam ouro.ganho, o total já ganho, e compras { jogo: preço pago };
-// ouro.vendas é o que os outros pagaram pelos jogos da pessoa. O saldo é ganho + vendas - compras. O que acabou de ser ganho espera em "ouroNovo", neste navegador, e vai para o perfil de tempos em tempos.
+// ouro.vendas é o que os outros pagaram pelos jogos da pessoa. O saldo é ganho + vendas - compras - presentes. O que acabou de ser ganho espera em "ouroNovo", neste navegador, e vai para o perfil de tempos em tempos.
 const PRECO_MAXIMO = 9999, SEGUNDOS_POR_OURO = 6;
 const precoValido = v => Number.isInteger(v) && v > 0 && v <= PRECO_MAXIMO ? v : 0;
 const numeroBom = v => Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
 const ouroNovo = () => numeroBom(lembrar('ouroNovo', 0));
-// Quem comprou um jogo meu, e por quanto: está no perfil público de cada comprador.
-const comprasDe = id => Object.entries(partidas).filter(([u]) => u !== eu).map(([, p]) => precoValido(p.compras?.[eu + '~' + id])).filter(Boolean);
-function vendasAgora() {
-  let n = 0; if (!eu) return n;
-  for (const [u, p] of Object.entries(partidas)) if (u !== eu) for (const k in p.compras || {}) if (k.startsWith(eu + '~')) n += precoValido(p.compras[k]);
-  return n;
-}
+// Presentes: quem dá paga e guarda em presentes { "para quem~jogo": preço pago }; quem ganha guarda em recebidos { jogo: quem deu }.
+// Quem comprou um jogo meu, para si ou para dar, e por quanto: está no perfil público de cada comprador.
+const vendasMinhas = () => !eu ? [] : Object.entries(partidas).filter(([u]) => u !== eu).flatMap(([, p]) => [...Object.entries(p.compras || {}), ...Object.entries(p.presentes || {}).map(([k, v]) => [k.slice(k.indexOf('~') + 1), v])])
+  .filter(([k, v]) => k.startsWith(eu + '~') && precoValido(v)).map(([k, v]) => ({ id: k.slice(eu.length + 1), preco: v }));
+const vendasAgora = () => vendasMinhas().reduce((a, v) => a + v.preco, 0);
 // Fica guardado o maior total já visto: o ouro não some se o perfil de um comprador sumir.
 const vendas = () => Math.max(numeroBom(meu('ouro').vendas), vendasAgora());
 let vendasAvisadas = 0;
@@ -172,9 +170,11 @@ function receberVendas() {
   vendasAvisadas = agora; recado(`Compraram um jogo seu! Você recebeu ${novo} de ouro.`);
   gravarPartida({ ouro: { vendas: agora } });
 }
-const saldo = () => Math.max(0, numeroBom(meu('ouro').ganho) + ouroNovo() + vendas() - Object.values(meu('compras')).reduce((a, v) => a + numeroBom(v), 0));
+const saldo = () => Math.max(0, numeroBom(meu('ouro').ganho) + ouroNovo() + vendas() - [...Object.values(meu('compras')), ...Object.values(meu('presentes'))].reduce((a, v) => a + numeroBom(v), 0));
 const comprado = g => numeroBom(meu('compras')[g.key]) > 0;
-const trancado = g => !!g.preco && !(eu && g.uid === eu) && !comprado(g);
+// Quem me deu este jogo. Só vale presente de quem eu aceitei como amigo.
+const dadoPor = g => meu('recebidos')[g.key] || (eu && Object.keys(partidas).find(u => u !== eu && perfilDe(eu).amigos?.[u] === true && precoValido(partidas[u].presentes?.[eu + '~' + g.key]))) || '';
+const trancado = g => !!g.preco && !(eu && g.uid === eu) && !comprado(g) && !dadoPor(g);
 const MOEDA = '<svg class="moeda" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#e09a00"/><circle cx="10" cy="10" r="6.6" fill="#ffd23f"/><path d="M10 5.8l1.3 2.7 2.9.4-2.1 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2 2.9-.4Z" fill="#e09a00"/></svg>';
 const ouroHtml = n => `<span class="ouro">${MOEDA}${n}<span class="so-voz"> de ouro</span></span>`;
 const tempoDeJogo = n => { const m = Math.max(1, Math.ceil(n * SEGUNDOS_POR_OURO / 60)); return m < 60 ? plural(m, 'minuto', 'minutos') : plural(Math.floor(m / 60), 'hora', 'horas') + (m % 60 ? ' e ' + plural(m % 60, 'minuto', 'minutos') : ''); };
@@ -213,6 +213,45 @@ async function comprar(g, b) {
   }
   atualizarListas(); if (jogo?.key === g.key && jogo.travado) desenharTranca();
 }
+// ---------- presentes ----------
+const amigoTem = (u, g) => u === g.uid || precoValido(partidas[u]?.compras?.[g.key]) > 0 || !!partidas[u]?.recebidos?.[g.key] || Object.values(partidas).some(p => precoValido(p.presentes?.[u + '~' + g.key]));
+const amigoVe = (u, g) => !g.so || (partidas[g.uid]?.amigos?.[u] === true && partidas[u]?.amigos?.[g.uid] === true);
+function darPresente(g) {
+  const nao = (texto, botao) => dialogo(`<h2>Dar ${esc(g.title)} de presente</h2><p>${texto}</p><div class="linha">${botao}<button>${botao ? 'Cancelar' : 'Entendi'}</button></div>`);
+  if (!db || !eu || !podeGravar) return nao(noClaude && db ? 'Sua conta pode jogar, mas não dar presentes nesta página.' : 'Não há conexão com a festa agora. Tente de novo daqui a pouco.', '');
+  if (!jogadoresProntos) return nao('Seus amigos ainda estão carregando. Tente de novo daqui a pouco.', '');
+  const amigos = pessoas('amigo').sort((x, y) => nickDe(x).localeCompare(nickDe(y))), falta = g.preco - saldo();
+  const irPara = (h, t) => `<a class="botao cheio" href="#${h}" onclick="document.getElementById('dlg').close()">${t}</a>`;
+  if (!amigos.length) return nao('O presente vai para um amigo do Gameparty, e você ainda não tem amigos aqui.', irPara('amigos', 'Adicionar amigos'));
+  if (falta > 0) return nao(`Custa ${ouroHtml(g.preco)} e você tem ${ouroHtml(saldo())}. Faltam ${ouroHtml(falta)}: mais ou menos ${tempoDeJogo(falta)} jogando os jogos grátis.`, irPara('inicio', 'Ganhar ouro'));
+  const l = amigos.map(u => ({ u, nao: u === g.uid ? 'fez o jogo' : amigoTem(u, g) ? 'já tem' : amigoVe(u, g) ? '' : 'não vê este jogo, que é só para amigos do autor' })), da = l.some(a => !a.nao);
+  dialogo(`<h2>Dar ${esc(g.title)} de presente</h2><p>Você paga ${ouroHtml(g.preco)} e seu amigo joga sempre que quiser. Você tem ${ouroHtml(saldo())}.</p>
+    <fieldset class="lista"><legend>Para quem?</legend>${l.map(a => `<label><input type="radio" name="para" value="${esc(a.u)}"${a.nao ? ' disabled' : ''}><span>${nomeHtml(nickDe(a.u) || 'Alguém', a.u)}${a.nao ? ` (${a.nao})` : ''}</span></label>`).join('')}</fieldset>
+    <p class="miudo">O presente não libera o jogo para você e não dá para desfazer.</p><p id="d-erro" role="alert"></p><div class="linha">${da ? `<button class="cheio" value="ok">Dar por ${g.preco}</button>` : ''}<button value="cancelar">Cancelar</button></div>`, async (f, b) => {
+    const u = f.querySelector('[name=para]:checked')?.value, erro = m => { $('d-erro').textContent = m; };
+    if (!u) return erro('Escolha um amigo.');
+    b.disabled = true; b.textContent = 'Enviando';
+    await guardarOuro();
+    const chave = u + '~' + g.key, pronto = () => { b.disabled = false; b.textContent = 'Dar por ' + g.preco; };
+    if (amigoTem(u, g)) { pronto(); return erro('Essa pessoa acabou de ganhar este jogo. Escolha outra.'); }
+    if (saldo() < g.preco) { pronto(); return erro('Seu ouro não dá mais para este jogo.'); }
+    if (!await gravarPartida({ presentes: { [chave]: g.preco } })) { delete minhas.presentes[chave]; guardar('partidas', minhas); pronto(); return erro('Não deu para enviar agora. Seu ouro continua com você.'); }
+    if (partidas[eu]) partidas[eu] = { ...partidas[eu], presentes: { ...partidas[eu].presentes, [chave]: g.preco } };
+    fechar(); atualizarListas(); recado(`Presente enviado! ${nickDe(u) || 'Seu amigo'} já pode jogar ${g.title}.`);
+  });
+  $('dlg-corpo').onchange = () => { if ($('d-erro')) $('d-erro').textContent = ''; };
+}
+// Avisa quem ganhou e guarda no perfil dela, para o jogo não sumir se o perfil de quem deu sumir.
+const presentesVistos = new Set();
+function receberPresentes() {
+  if (!eu || !partidas[eu] || !podeGravar || !jogadoresProntos || $('dlg').open) return;
+  const l = catalogo().filter(g => g.preco && g.uid !== eu && !comprado(g) && !meu('recebidos')[g.key] && !presentesVistos.has(g.key) && dadoPor(g)); if (!l.length) return;
+  const recebidos = {}, de = g => nickDe(dadoPor(g)) || 'Um amigo'; for (const g of l) { presentesVistos.add(g.key); recebidos[g.key] = dadoPor(g); }
+  // No meio de um jogo ou do estúdio, só um recado: não cobre a tela.
+  if (vista === 'jogo' || vista === 'estudio') recado(l.length === 1 ? `Presente! ${de(l[0])} deu ${l[0].title} para você.` : `Você ganhou ${l.length} jogos de presente. Toque na moeda para ver.`);
+  else dialogo(`<h2>Você ganhou um presente!</h2>${l.map(g => `<p><b>${esc(de(g))}</b> deu este jogo para você. É seu para sempre:</p><a class="cartao" href="#jogo-${g.id}" onclick="document.getElementById('dlg').close()">${fotoHtml(g)}<strong>${esc(g.title)}</strong></a>`).join('')}<div class="linha">${l.length === 1 ? `<a class="botao cheio" href="#jogo-${l[0].id}" onclick="document.getElementById('dlg').close()">Jogar agora</a>` : ''}<button>Depois eu jogo</button></div>`);
+  gravarPartida({ recebidos });
+}
 function desenharTranca() {
   const falta = jogo.preco - saldo(), carregando = !!db && !jogadoresProntos;
   palcoJogo.espera(`<div class="tranca"><strong>Este jogo custa ${ouroHtml(jogo.preco)}</strong>${carregando ? '<span>Contando seu ouro</span>' : falta > 0 ? `<span>Você tem ${ouroHtml(saldo())}. Faltam ${ouroHtml(falta)}: mais ou menos ${tempoDeJogo(falta)} jogando os jogos grátis.</span><a class="botao" href="#inicio">Ganhar ouro</a>` : `<span>Você tem ${ouroHtml(saldo())}. Compre uma vez e jogue sempre. O ouro vai para quem fez o jogo.</span><button type="button" id="j-comprar" class="cheio">${temRede && !apelido ? 'Criar perfil e comprar' : 'Comprar por ' + jogo.preco}</button>`}</div>`);
@@ -225,8 +264,8 @@ function ligarPreco() {
 }
 const lerPreco = () => { const v = $('d-preco').value.trim(), n = Number(v || 0); return $('d-preco').validity.badInput || !Number.isInteger(n) || n < 0 || n > PRECO_MAXIMO ? null : n; };
 $('btn-ouro').onclick = () => {
-  const l = catalogo().filter(g => comprado(g));
-  dialogo(`<h2>Seu ouro: ${ouroHtml(saldo())}</h2><p>Você ganha ${ouroHtml(60 / SEGUNDOS_POR_OURO)} por minuto jogando qualquer jogo grátis. Com o jogo parado, não conta.</p><p>Gaste nos jogos com preço: compre uma vez e jogue sempre. É ouro de brincadeira, não é dinheiro.</p><p>Quando alguém compra um jogo seu, o ouro vem para você.${vendas() ? ` Seus jogos já renderam ${ouroHtml(vendas())}.` : ''}</p>${l.length ? `<p><b>Jogos que você comprou:</b> ${l.map(g => `<a href="#jogo-${g.id}">${esc(g.title)}</a>`).join(', ')}</p>` : ''}<div class="linha"><button class="cheio">Entendi</button></div>`);
+  const l = catalogo().filter(g => comprado(g)), ganhei = catalogo().filter(g => g.preco && g.uid !== eu && !comprado(g) && dadoPor(g));
+  dialogo(`<h2>Seu ouro: ${ouroHtml(saldo())}</h2><p>Você ganha ${ouroHtml(60 / SEGUNDOS_POR_OURO)} por minuto jogando qualquer jogo grátis. Com o jogo parado, não conta.</p><p>Gaste nos jogos com preço: compre uma vez e jogue sempre, ou dê de presente para um amigo. É ouro de brincadeira, não é dinheiro.</p><p>Quando alguém compra um jogo seu, o ouro vem para você.${vendas() ? ` Seus jogos já renderam ${ouroHtml(vendas())}.` : ''}</p>${l.length ? `<p><b>Jogos que você comprou:</b> ${l.map(g => `<a href="#jogo-${g.id}">${esc(g.title)}</a>`).join(', ')}</p>` : ''}${ganhei.length ? `<p><b>Jogos que você ganhou de presente:</b> ${ganhei.map(g => `<a href="#jogo-${g.id}">${esc(g.title)}</a>, de ${esc(nickDe(dadoPor(g)) || 'um amigo')}`).join('; ')}</p>` : ''}<div class="linha"><button class="cheio">Entendi</button></div>`);
 };
 async function codigoDe(g) {
   if (g.code) return g.code;
@@ -548,7 +587,7 @@ function outroAparelho() {
 
 // ---------- listas ----------
 const fotoHtml = g => `<span class="foto">${g.cover ? `<img src="${esc(g.cover)}" alt="" loading="lazy">` : `<b>${esc(g.title || 'Sem nome')}</b>`}</span>`;
-const precoHtml = g => !g.preco ? '' : `<span class="preco">${ouroHtml(g.preco)}${comprado(g) ? ' Comprado' : ''}</span>`;
+const precoHtml = g => !g.preco ? '' : `<span class="preco">${ouroHtml(g.preco)}${comprado(g) ? ' Comprado' : g.uid !== eu && dadoPor(g) ? ' Presente' : ''}</span>`;
 const trocar = (el, html) => { if (el._html !== html) { el._html = html; el.innerHTML = html; } };
 function atualizarListas() {
   desenharEu();
@@ -559,7 +598,8 @@ function atualizarListas() {
   trocar($('grade'), l.map(g => { const k = n(g.key); return `<a class="cartao" href="#jogo-${g.id}">${fotoHtml(g)}<strong>${esc(g.title)}</strong>${precoHtml(g)}${g.so ? '<span class="miudo so">Só para amigos</span>' : ''}<span class="miudo">por ${nomeHtml(g.nick, g.uid)}</span><span class="miudo">${plural(k.likes, 'curtida', 'curtidas')}, ${plural(k.plays, 'partida', 'partidas')}</span></a>`; }).join('')
     || '<div class="vazio"><p>Nenhum jogo com esse nome. Que tal criar?</p></div>');
 
-  const meusPub = new Map((eu && estantes[eu]?.items || []).map(g => [g.id, g])), pub = { has: id => meusPub.has(id) }, para = id => (meusPub.get(id)?.so ? 'Só para amigos' : 'Online para todos') + (precoValido(meusPub.get(id)?.preco) ? `, por ${meusPub.get(id).preco} de ouro` : '') + (comprasDe(id).length ? '. ' + plural(comprasDe(id).length, 'venda', 'vendas') : '');
+  const vendi = vendasMinhas(), vendidos = id => vendi.filter(v => v.id === id).length;
+  const meusPub = new Map((eu && estantes[eu]?.items || []).map(g => [g.id, g])), pub = { has: id => meusPub.has(id) }, para = id => (meusPub.get(id)?.so ? 'Só para amigos' : 'Online para todos') + (precoValido(meusPub.get(id)?.preco) ? `, por ${meusPub.get(id).preco} de ouro` : '') + (vendidos(id) ? '. ' + plural(vendidos(id), 'venda', 'vendas') : '');
   const botoes = id => `<button class="cheio" data-editar="${esc(id)}">Editar jogo</button><button data-dados="${esc(id)}">Nome e capa</button>`;
   const meus = Object.values(rascunhos).sort((a, b) => (b.at || 0) - (a.at || 0));
   // Publicados em outro aparelho e sem rascunho aqui.
@@ -570,7 +610,9 @@ function atualizarListas() {
     || '<div class="vazio"><h2>Seu primeiro jogo começa aqui</h2><p>Descreva uma ideia para o Claude ou escreva o código você mesmo.</p><button class="cheio" data-novo>Criar jogo</button></div>');
   if (vista === 'jogo') atualizarJogo();
   if (vista === 'amigos') desenharAmigos();
+  receberPresentes();
 }
+$('dlg').addEventListener('close', () => receberPresentes());
 $('busca').oninput = $('ordem').onchange = atualizarListas;
 
 $('meus').onclick = async e => {
@@ -710,7 +752,7 @@ async function abrirJogo(id) {
   jogo = g; g.travado = trancado(g); mexeu = segundos = ganhoAgora = 0;
   $('v-jogo').innerHTML = `<div class="jogo"><div class="jogo-info"><div id="j-palco"></div><section id="j-sala" aria-label="Sala online"></section><h1>${esc(g.title)}</h1>
     <p class="miudo">por <span id="j-autor"></span>${g.from ? '. ' + esc(g.from) : ''}</p>${g.desc ? `<p>${esc(g.desc)}</p>` : ''}${g.controls ? `<p><b>Como jogar:</b> ${esc(g.controls)}</p>` : ''}<p class="miudo" id="j-ouro"></p><div id="j-trocas"></div>
-    <div class="linha">${eu && g.uid === eu ? '<button id="j-editar" class="cheio">Editar jogo</button>' : ''}<button id="j-curtir" class="cheio"></button>${g.fora || (g.preco && g.uid !== eu) ? '' : '<button id="j-remix">Fazer minha versão</button>'}<button id="j-link">Convidar alguém</button>${g.fora && noClaude ? `<a class="botao" href="${esc(g.fora.claude)}" target="_blank" rel="noopener">Abrir na página do ${esc(g.title)}</a>` : ''}${dono && g.uid !== 'casa' && g.uid !== eu ? '<button id="j-tirar">Tirar da festa</button>' : ''}${temRede && temMural && /^[0-9a-f]{64}$/.test(g.uid) && g.uid !== eu ? '<button id="j-avisar">Denunciar</button>' : ''}</div></div>
+    <div class="linha">${eu && g.uid === eu ? '<button id="j-editar" class="cheio">Editar jogo</button>' : ''}<button id="j-curtir" class="cheio"></button>${g.fora || (g.preco && g.uid !== eu) ? '' : '<button id="j-remix">Fazer minha versão</button>'}${g.preco && g.uid !== eu ? '<button id="j-presente">Dar de presente</button>' : ''}<button id="j-link">Convidar alguém</button>${g.fora && noClaude ? `<a class="botao" href="${esc(g.fora.claude)}" target="_blank" rel="noopener">Abrir na página do ${esc(g.title)}</a>` : ''}${dono && g.uid !== 'casa' && g.uid !== eu ? '<button id="j-tirar">Tirar da festa</button>' : ''}${temRede && temMural && /^[0-9a-f]{64}$/.test(g.uid) && g.uid !== eu ? '<button id="j-avisar">Denunciar</button>' : ''}</div></div>
     ${g.fora ? '' : '<aside class="jogo-lado"><h2>Recordes</h2><div id="j-placar"></div></aside>'}</div>`;
   $('v-jogo').firstElementChild.classList.toggle('largo', !!g.fora);
   let contou = false;
@@ -738,6 +780,7 @@ async function abrirJogo(id) {
     await gravarPartida({ likes: { [g.key]: v } }); atualizarListas();
   };
   if ($('j-editar')) $('j-editar').onclick = () => editarJogo(g.id);
+  if ($('j-presente')) $('j-presente').onclick = () => darPresente(g);
   if ($('j-avisar')) $('j-avisar').onclick = () => denunciar(g);
   if ($('j-remix')) $('j-remix').onclick = async () => {
     try {
