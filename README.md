@@ -97,7 +97,8 @@ pode pôr um preço de até 9999; quem compra joga para sempre. O saldo é `ouro
 perfis públicos e soma o que pagaram pelos seus jogos. É só brincadeira: a conta é feita no navegador de cada um, então alguém que entende de programação consegue burlar.
 
 **Dar de presente** (só em jogos com preço): quem dá paga e grava `presentes { para~autor~jogo: preço }`; o jogo abre para o amigo,
-que guarda em `recebidos { autor~jogo: quem deu }`. Só vale entre amigos do Gameparty, e o autor recebe como em uma venda.
+que guarda em `recebidos { autor~jogo: quem deu }`. Só vale entre amigos do Gameparty, e o autor recebe como em uma venda. O autor dá o próprio jogo sem pagar,
+e isso não conta como venda.
 
 ## Antes de cada commit
 

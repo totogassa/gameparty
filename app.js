@@ -170,7 +170,9 @@ function receberVendas() {
   vendasAvisadas = agora; recado(`Compraram um jogo seu! Você recebeu ${novo} de ouro.`);
   gravarPartida({ ouro: { vendas: agora } });
 }
-const saldo = () => Math.max(0, numeroBom(meu('ouro').ganho) + ouroNovo() + vendas() - [...Object.values(meu('compras')), ...Object.values(meu('presentes'))].reduce((a, v) => a + numeroBom(v), 0));
+// Dar o próprio jogo não custa: o ouro voltaria para o autor.
+const doMeuJogo = k => !!eu && k.slice(k.indexOf('~') + 1).startsWith(eu + '~');
+const saldo = () => Math.max(0, numeroBom(meu('ouro').ganho) + ouroNovo() + vendas() - [...Object.values(meu('compras')), ...Object.entries(meu('presentes')).filter(([k]) => !doMeuJogo(k)).map(([, v]) => v)].reduce((a, v) => a + numeroBom(v), 0));
 const comprado = g => numeroBom(meu('compras')[g.key]) > 0;
 // Quem me deu este jogo. Só vale presente de quem eu aceitei como amigo.
 const dadoPor = g => meu('recebidos')[g.key] || (eu && Object.keys(partidas).find(u => u !== eu && perfilDe(eu).amigos?.[u] === true && precoValido(partidas[u].presentes?.[eu + '~' + g.key]))) || '';
@@ -220,22 +222,22 @@ function darPresente(g) {
   const nao = (texto, botao) => dialogo(`<h2>Dar ${esc(g.title)} de presente</h2><p>${texto}</p><div class="linha">${botao}<button>${botao ? 'Cancelar' : 'Entendi'}</button></div>`);
   if (!db || !eu || !podeGravar) return nao(noClaude && db ? 'Sua conta pode jogar, mas não dar presentes nesta página.' : 'Não há conexão com a festa agora. Tente de novo daqui a pouco.', '');
   if (!jogadoresProntos) return nao('Seus amigos ainda estão carregando. Tente de novo daqui a pouco.', '');
-  const amigos = pessoas('amigo').sort((x, y) => nickDe(x).localeCompare(nickDe(y))), falta = g.preco - saldo();
+  const amigos = pessoas('amigo').sort((x, y) => nickDe(x).localeCompare(nickDe(y))), meuJogo = g.uid === eu, falta = meuJogo ? 0 : g.preco - saldo(), dar = meuJogo ? 'Dar de presente' : 'Dar por ' + g.preco;
   const irPara = (h, t) => `<a class="botao cheio" href="#${h}" onclick="document.getElementById('dlg').close()">${t}</a>`;
   if (!amigos.length) return nao('O presente vai para um amigo do Gameparty, e você ainda não tem amigos aqui.', irPara('amigos', 'Adicionar amigos'));
   if (falta > 0) return nao(`Custa ${ouroHtml(g.preco)} e você tem ${ouroHtml(saldo())}. Faltam ${ouroHtml(falta)}: mais ou menos ${tempoDeJogo(falta)} jogando os jogos grátis.`, irPara('inicio', 'Ganhar ouro'));
   const l = amigos.map(u => ({ u, nao: u === g.uid ? 'fez o jogo' : amigoTem(u, g) ? 'já tem' : amigoVe(u, g) ? '' : 'não vê este jogo, que é só para amigos do autor' })), da = l.some(a => !a.nao);
-  dialogo(`<h2>Dar ${esc(g.title)} de presente</h2><p>Você paga ${ouroHtml(g.preco)} e seu amigo joga sempre que quiser. Você tem ${ouroHtml(saldo())}.</p>
+  dialogo(`<h2>Dar ${esc(g.title)} de presente</h2><p>${meuJogo ? 'O jogo é seu, então o presente é de graça. Seu amigo joga sempre que quiser, sem pagar.' : `Você paga ${ouroHtml(g.preco)} e seu amigo joga sempre que quiser. Você tem ${ouroHtml(saldo())}.`}</p>
     <fieldset class="lista"><legend>Para quem?</legend>${l.map(a => `<label><input type="radio" name="para" value="${esc(a.u)}"${a.nao ? ' disabled' : ''}><span>${nomeHtml(nickDe(a.u) || 'Alguém', a.u)}${a.nao ? ` (${a.nao})` : ''}</span></label>`).join('')}</fieldset>
-    <p class="miudo">O presente não libera o jogo para você e não dá para desfazer.</p><p id="d-erro" role="alert"></p><div class="linha">${da ? `<button class="cheio" value="ok">Dar por ${g.preco}</button>` : ''}<button value="cancelar">Cancelar</button></div>`, async (f, b) => {
+    <p class="miudo">${meuJogo ? 'Não conta como venda e não dá para desfazer.' : 'O presente não libera o jogo para você e não dá para desfazer.'}</p><p id="d-erro" role="alert"></p><div class="linha">${da ? `<button class="cheio" value="ok">${dar}</button>` : ''}<button value="cancelar">Cancelar</button></div>`, async (f, b) => {
     const u = f.querySelector('[name=para]:checked')?.value, erro = m => { $('d-erro').textContent = m; };
     if (!u) return erro('Escolha um amigo.');
     b.disabled = true; b.textContent = 'Enviando';
     await guardarOuro();
-    const chave = u + '~' + g.key, pronto = () => { b.disabled = false; b.textContent = 'Dar por ' + g.preco; };
+    const chave = u + '~' + g.key, pronto = () => { b.disabled = false; b.textContent = dar; };
     if (amigoTem(u, g)) { pronto(); return erro('Essa pessoa acabou de ganhar este jogo. Escolha outra.'); }
-    if (saldo() < g.preco) { pronto(); return erro('Seu ouro não dá mais para este jogo.'); }
-    if (!await gravarPartida({ presentes: { [chave]: g.preco } })) { delete minhas.presentes[chave]; guardar('partidas', minhas); pronto(); return erro('Não deu para enviar agora. Seu ouro continua com você.'); }
+    if (!meuJogo && saldo() < g.preco) { pronto(); return erro('Seu ouro não dá mais para este jogo.'); }
+    if (!await gravarPartida({ presentes: { [chave]: g.preco } })) { delete minhas.presentes[chave]; guardar('partidas', minhas); pronto(); return erro('Não deu para enviar agora. ' + (meuJogo ? 'Tente de novo daqui a pouco.' : 'Seu ouro continua com você.')); }
     if (partidas[eu]) partidas[eu] = { ...partidas[eu], presentes: { ...partidas[eu].presentes, [chave]: g.preco } };
     fechar(); atualizarListas(); recado(`Presente enviado! ${nickDe(u) || 'Seu amigo'} já pode jogar ${g.title}.`);
   });
@@ -752,7 +754,7 @@ async function abrirJogo(id) {
   jogo = g; g.travado = trancado(g); mexeu = segundos = ganhoAgora = 0;
   $('v-jogo').innerHTML = `<div class="jogo"><div class="jogo-info"><div id="j-palco"></div><section id="j-sala" aria-label="Sala online"></section><h1>${esc(g.title)}</h1>
     <p class="miudo">por <span id="j-autor"></span>${g.from ? '. ' + esc(g.from) : ''}</p>${g.desc ? `<p>${esc(g.desc)}</p>` : ''}${g.controls ? `<p><b>Como jogar:</b> ${esc(g.controls)}</p>` : ''}<p class="miudo" id="j-ouro"></p><div id="j-trocas"></div>
-    <div class="linha">${eu && g.uid === eu ? '<button id="j-editar" class="cheio">Editar jogo</button>' : ''}<button id="j-curtir" class="cheio"></button>${g.fora || (g.preco && g.uid !== eu) ? '' : '<button id="j-remix">Fazer minha versão</button>'}${g.preco && g.uid !== eu ? '<button id="j-presente">Dar de presente</button>' : ''}<button id="j-link">Convidar alguém</button>${g.fora && noClaude ? `<a class="botao" href="${esc(g.fora.claude)}" target="_blank" rel="noopener">Abrir na página do ${esc(g.title)}</a>` : ''}${dono && g.uid !== 'casa' && g.uid !== eu ? '<button id="j-tirar">Tirar da festa</button>' : ''}${temRede && temMural && /^[0-9a-f]{64}$/.test(g.uid) && g.uid !== eu ? '<button id="j-avisar">Denunciar</button>' : ''}</div></div>
+    <div class="linha">${eu && g.uid === eu ? '<button id="j-editar" class="cheio">Editar jogo</button>' : ''}<button id="j-curtir" class="cheio"></button>${g.fora || (g.preco && g.uid !== eu) ? '' : '<button id="j-remix">Fazer minha versão</button>'}${g.preco ? '<button id="j-presente">Dar de presente</button>' : ''}<button id="j-link">Convidar alguém</button>${g.fora && noClaude ? `<a class="botao" href="${esc(g.fora.claude)}" target="_blank" rel="noopener">Abrir na página do ${esc(g.title)}</a>` : ''}${dono && g.uid !== 'casa' && g.uid !== eu ? '<button id="j-tirar">Tirar da festa</button>' : ''}${temRede && temMural && /^[0-9a-f]{64}$/.test(g.uid) && g.uid !== eu ? '<button id="j-avisar">Denunciar</button>' : ''}</div></div>
     ${g.fora ? '' : '<aside class="jogo-lado"><h2>Recordes</h2><div id="j-placar"></div></aside>'}</div>`;
   $('v-jogo').firstElementChild.classList.toggle('largo', !!g.fora);
   let contou = false;
