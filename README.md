@@ -89,6 +89,12 @@ Abra o site, veja em **Meus jogos** o
 número. O botão **Tirar da festa** passa a aparecer nos jogos dos outros. O número vale para aquele
 navegador: limpar os dados do site cria outro.
 
+## Ouro e jogos com preço
+
+Quem joga um jogo grátis ganha 1 de ouro a cada 6 segundos, só enquanto mexe no jogo. Ao publicar, ou em **Nome e capa**, o autor
+pode pôr um preço de até 9999; quem compra joga para sempre. O saldo é `ouro.ganho` menos a soma de `compras`, no registro `play`
+da pessoa. É só brincadeira: a conta é feita no navegador de cada um, então alguém que entende de programação consegue burlar.
+
 ## Antes de cada commit
 
 Rode `sh versoes.sh`: marca a versão dos arquivos no `index.html`, para ninguém ficar com metade do site antiga.

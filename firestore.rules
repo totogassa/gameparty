@@ -38,7 +38,7 @@ service cloud.firestore {
     match /play/{uid} {
       allow read: if true;
       allow create, update: if eu(uid)
-        && request.resource.data.keys().hasOnly(['nick', 'likes', 'best', 'plays', 'tag', 'cor', 'usa', 'membros', 'amigos'])
+        && request.resource.data.keys().hasOnly(['nick', 'likes', 'best', 'plays', 'tag', 'cor', 'usa', 'membros', 'amigos', 'ouro', 'compras'])
         && curto(request.resource.data.get('cor', ''), 12)
         && request.resource.data.get('amigos', {}) is map && request.resource.data.get('amigos', {}).size() <= 1000
         && request.resource.data.get('tag', '').matches('^([A-Z]{3})?$')

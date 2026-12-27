@@ -52,6 +52,9 @@ function MOTOR(codigo, trocas) {
     const escolhidos = Object.keys(trocas).filter(n => trocas[n] === k);
     return escolhidos.length ? escolhidos : [NOMES[e.key], LETRAS[k], k].filter(n => n && !Object.hasOwn(trocas, n));
   };
+  // Conta à página que a pessoa está jogando, para o ouro (no máximo um aviso a cada 3 segundos).
+  let ultimoAviso = 0;
+  for (const n of ['pointerdown', 'pointermove', 'keydown']) addEventListener(n, () => { if (Date.now() - ultimoAviso > 3000) { ultimoAviso = Date.now(); avisar({ t: 'mexeu' }); } }, true);
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey) return;
     if (NOMES[e.key]) e.preventDefault();

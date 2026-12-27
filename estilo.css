@@ -169,3 +169,8 @@ footer{padding:20px max(16px,3vw);background:var(--campo);color:#fff;font-size:1
 .dela{flex:1 1 100%;display:flex;gap:14px;overflow-x:auto;padding-bottom:4px}.dela .cartao{flex:0 0 150px}.dela strong{font-size:16px}#a-convite{margin:0 0 14px;display:block}#a-convite[hidden]{display:none}
 #d-aparelho{width:100%;margin-top:8px}
 @media(max-width:640px){nav #btn-perfil{order:1}nav #btn-perfil.cheio{margin:2px 0 4px 6px;padding:8px 16px;min-height:40px}}
+.ouro{display:inline-flex;align-items:center;gap:5px;font-weight:800;white-space:nowrap;vertical-align:bottom}.moeda{width:1.15em;height:1.15em;flex:none}.so-voz{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+nav #btn-ouro{border-color:transparent;color:#fff;padding:10px 12px;position:relative}nav #btn-ouro:hover{background:#0002}@media(max-width:640px){nav #btn-ouro{order:1;padding:8px 6px}}
+.preco{font-size:15px;font-weight:600;position:relative}#j-ouro:empty{display:none}#j-ouro{position:relative}
+.tranca{display:grid;gap:10px;justify-items:center;position:relative;max-width:420px}.tranca strong{font-size:20px}.tranca .botao{color:#fff;border-color:#fff}
+.palco:has(.tranca) .palco-pe{display:none}

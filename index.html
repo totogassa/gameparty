@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="codemirror/codemirror.css?v=eb494ea9">
-<link rel="stylesheet" href="estilo.css?v=492213ea">
+<link rel="stylesheet" href="estilo.css?v=fd42bcfa">
 </head>
 <body>
 <header id="topo">
@@ -16,6 +16,7 @@
     <a href="#inicio" data-nav="inicio">Jogar</a>
     <a href="#meus-jogos" data-nav="meus-jogos">Meus jogos</a>
     <a href="#amigos" data-nav="amigos" id="nav-amigos">Amigos</a>
+    <button id="btn-ouro" title="Seu ouro"></button>
     <button id="btn-perfil">Criar perfil</button>
     <button id="btn-config">Configurações</button>
     <button id="btn-novo" class="cheio">Criar jogo</button>
@@ -143,7 +144,7 @@
 <script src="codemirror/javascript.js?v=1311c73c"></script>
 <script src="codemirror/closebrackets.js?v=143c3014"></script>
 <script src="codemirror/matchbrackets.js?v=9d0e5ee4"></script>
-<script src="motor.js?v=55c16658"></script>
+<script src="motor.js?v=beec313d"></script>
 <script src="jogos.js?v=500f0536"></script>
 <script src="desenho.js?v=75edb9c4"></script>
 <script src="montar.js?v=f2b77163"></script>
@@ -152,7 +153,7 @@
 <script src="assinatura.js?v=b3412d8b"></script>
 <script src="rede.js?v=1e7efa9d"></script>
 <script src="mural.js?v=3d967925"></script>
-<script src="app.js?v=fe5d0383"></script>
+<script src="app.js?v=2a370d85"></script>
 <script id="socorro">/* Se a página não abriu inteira, busca tudo de novo, uma vez só. */
 try { if (!window.gamepartyPronto && !sessionStorage.getItem('gp.socorro')) { sessionStorage.setItem('gp.socorro', '1'); location.replace(location.pathname + '?novo=' + Date.now() + location.hash); } else if (window.gamepartyPronto) sessionStorage.removeItem('gp.socorro'); } catch (_) {}
 /* Veio pelo endereço de socorro: troca as cópias velhas que o navegador guardou do endereço normal e volta para ele. */
