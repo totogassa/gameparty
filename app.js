@@ -151,12 +151,28 @@ const meu = campo => (eu && partidas[eu] ? partidas[eu][campo] : minhas[campo]) 
 
 // ---------- ouro ----------
 // É de brincadeira, sem dinheiro de verdade. No perfil de cada um ficam ouro.ganho, o total já ganho, e compras { jogo: preço pago };
-// o saldo é a diferença. O que acabou de ser ganho espera em "ouroNovo", neste navegador, e vai para o perfil de tempos em tempos.
+// ouro.vendas é o que os outros pagaram pelos jogos da pessoa. O saldo é ganho + vendas - compras. O que acabou de ser ganho espera em "ouroNovo", neste navegador, e vai para o perfil de tempos em tempos.
 const PRECO_MAXIMO = 9999, SEGUNDOS_POR_OURO = 6;
 const precoValido = v => Number.isInteger(v) && v > 0 && v <= PRECO_MAXIMO ? v : 0;
 const numeroBom = v => Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
 const ouroNovo = () => numeroBom(lembrar('ouroNovo', 0));
-const saldo = () => Math.max(0, numeroBom(meu('ouro').ganho) + ouroNovo() - Object.values(meu('compras')).reduce((a, v) => a + numeroBom(v), 0));
+// Quem comprou um jogo meu, e por quanto: está no perfil público de cada comprador.
+const comprasDe = id => Object.entries(partidas).filter(([u]) => u !== eu).map(([, p]) => precoValido(p.compras?.[eu + '~' + id])).filter(Boolean);
+function vendasAgora() {
+  let n = 0; if (!eu) return n;
+  for (const [u, p] of Object.entries(partidas)) if (u !== eu) for (const k in p.compras || {}) if (k.startsWith(eu + '~')) n += precoValido(p.compras[k]);
+  return n;
+}
+// Fica guardado o maior total já visto: o ouro não some se o perfil de um comprador sumir.
+const vendas = () => Math.max(numeroBom(meu('ouro').vendas), vendasAgora());
+let vendasAvisadas = 0;
+function receberVendas() {
+  if (!eu || !partidas[eu] || !podeGravar) return;
+  const agora = vendasAgora(), novo = agora - Math.max(numeroBom(partidas[eu].ouro?.vendas), vendasAvisadas); if (novo <= 0) return;
+  vendasAvisadas = agora; recado(`Compraram um jogo seu! Você recebeu ${novo} de ouro.`);
+  gravarPartida({ ouro: { vendas: agora } });
+}
+const saldo = () => Math.max(0, numeroBom(meu('ouro').ganho) + ouroNovo() + vendas() - Object.values(meu('compras')).reduce((a, v) => a + numeroBom(v), 0));
 const comprado = g => numeroBom(meu('compras')[g.key]) > 0;
 const trancado = g => !!g.preco && !(eu && g.uid === eu) && !comprado(g);
 const MOEDA = '<svg class="moeda" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#e09a00"/><circle cx="10" cy="10" r="6.6" fill="#ffd23f"/><path d="M10 5.8l1.3 2.7 2.9.4-2.1 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2 2.9-.4Z" fill="#e09a00"/></svg>';
@@ -179,13 +195,15 @@ function guardarOuro() {
   if (!db || !eu || !podeGravar || !ouroNovo()) return Promise.resolve(true);
   guardandoOuro = true;
   return filaPartida = filaPartida.then(async () => {
-    const n = ouroNovo(), d = db.doc('play/' + eu), s = await d.get(), corpo = { ouro: { ganho: numeroBom(s.data()?.ouro?.ganho) + n }, nick: apelido || 'Alguém' };
+    const n = ouroNovo(), d = db.doc('play/' + eu), s = await d.get(), corpo = { ouro: { ...s.data()?.ouro, ganho: numeroBom(s.data()?.ouro?.ganho) + n }, nick: apelido || 'Alguém' };
     if (s.exists) await d.update(corpo); else await d.set({ ...corpo, likes: { ...minhas.likes }, best: { ...minhas.best }, plays: { ...minhas.plays } });
     guardar('ouroNovo', Math.max(0, ouroNovo() - n)); if (partidas[eu]) partidas[eu] = { ...partidas[eu], ouro: corpo.ouro };
     return true;
   }).catch(() => false).finally(() => { guardandoOuro = false; });
 }
 async function comprar(g, b) {
+  // Sem perfil a compra não sai deste aparelho, e o autor não receberia.
+  if (temRede && !apelido) return abrirPerfil(() => comprar(g, b));
   b.disabled = true; b.textContent = 'Comprando';
   await guardarOuro();
   if (saldo() >= g.preco && !comprado(g)) {
@@ -197,18 +215,18 @@ async function comprar(g, b) {
 }
 function desenharTranca() {
   const falta = jogo.preco - saldo(), carregando = !!db && !jogadoresProntos;
-  palcoJogo.espera(`<div class="tranca"><strong>Este jogo custa ${ouroHtml(jogo.preco)}</strong>${carregando ? '<span>Contando seu ouro</span>' : falta > 0 ? `<span>Você tem ${ouroHtml(saldo())}. Faltam ${ouroHtml(falta)}: mais ou menos ${tempoDeJogo(falta)} jogando os jogos grátis.</span><a class="botao" href="#inicio">Ganhar ouro</a>` : `<span>Você tem ${ouroHtml(saldo())}. Compre uma vez e jogue sempre.</span><button type="button" id="j-comprar" class="cheio">Comprar por ${jogo.preco}</button>`}</div>`);
+  palcoJogo.espera(`<div class="tranca"><strong>Este jogo custa ${ouroHtml(jogo.preco)}</strong>${carregando ? '<span>Contando seu ouro</span>' : falta > 0 ? `<span>Você tem ${ouroHtml(saldo())}. Faltam ${ouroHtml(falta)}: mais ou menos ${tempoDeJogo(falta)} jogando os jogos grátis.</span><a class="botao" href="#inicio">Ganhar ouro</a>` : `<span>Você tem ${ouroHtml(saldo())}. Compre uma vez e jogue sempre. O ouro vai para quem fez o jogo.</span><button type="button" id="j-comprar" class="cheio">${temRede && !apelido ? 'Criar perfil e comprar' : 'Comprar por ' + jogo.preco}</button>`}</div>`);
   if ($('j-comprar')) { const g = jogo; $('j-comprar').onclick = e => comprar(g, e.currentTarget); }
 }
 const campoPreco = v => `<label>Preço em ouro<input id="d-preco" type="number" inputmode="numeric" min="0" max="${PRECO_MAXIMO}" step="1" value="${precoValido(v)}"></label><p class="miudo" id="d-preco-nota"></p>`;
 function ligarPreco() {
-  const mostrar = () => { const n = lerPreco(); $('d-preco-nota').textContent = n === null ? `Use um número inteiro, de 0 a ${PRECO_MAXIMO}.` : n ? `Quem quiser jogar precisa de ${tempoDeJogo(n)} em jogos grátis para juntar esse ouro. É ouro de brincadeira, não é dinheiro.` : 'Com 0, o jogo é grátis e quem joga ganha ouro.'; };
+  const mostrar = () => { const n = lerPreco(); $('d-preco-nota').textContent = n === null ? `Use um número inteiro, de 0 a ${PRECO_MAXIMO}.` : n ? `Quem quiser jogar precisa de ${tempoDeJogo(n)} em jogos grátis para juntar esse ouro, que vai para você. É ouro de brincadeira, não é dinheiro.` : 'Com 0, o jogo é grátis e quem joga ganha ouro.'; };
   $('d-preco').oninput = mostrar; mostrar();
 }
 const lerPreco = () => { const v = $('d-preco').value.trim(), n = Number(v || 0); return $('d-preco').validity.badInput || !Number.isInteger(n) || n < 0 || n > PRECO_MAXIMO ? null : n; };
 $('btn-ouro').onclick = () => {
   const l = catalogo().filter(g => comprado(g));
-  dialogo(`<h2>Seu ouro: ${ouroHtml(saldo())}</h2><p>Você ganha ${ouroHtml(60 / SEGUNDOS_POR_OURO)} por minuto jogando qualquer jogo grátis. Com o jogo parado, não conta.</p><p>Gaste nos jogos com preço: compre uma vez e jogue sempre. É ouro de brincadeira, não é dinheiro.</p>${l.length ? `<p><b>Jogos que você comprou:</b> ${l.map(g => `<a href="#jogo-${g.id}">${esc(g.title)}</a>`).join(', ')}</p>` : ''}<div class="linha"><button class="cheio">Entendi</button></div>`);
+  dialogo(`<h2>Seu ouro: ${ouroHtml(saldo())}</h2><p>Você ganha ${ouroHtml(60 / SEGUNDOS_POR_OURO)} por minuto jogando qualquer jogo grátis. Com o jogo parado, não conta.</p><p>Gaste nos jogos com preço: compre uma vez e jogue sempre. É ouro de brincadeira, não é dinheiro.</p><p>Quando alguém compra um jogo seu, o ouro vem para você.${vendas() ? ` Seus jogos já renderam ${ouroHtml(vendas())}.` : ''}</p>${l.length ? `<p><b>Jogos que você comprou:</b> ${l.map(g => `<a href="#jogo-${g.id}">${esc(g.title)}</a>`).join(', ')}</p>` : ''}<div class="linha"><button class="cheio">Entendi</button></div>`);
 };
 async function codigoDe(g) {
   if (g.code) return g.code;
@@ -262,7 +280,7 @@ async function conectar() {
     atualizarListas();
   }, falhou);
   ouvir('games', o => { estantes = o; if (eu && !apelido && o[eu]?.nick) apelido = txt(o[eu].nick, 24); });
-  ouvir('play', o => { partidas = o; const n = eu && txt(o[eu]?.nick, 24); if (n && n !== 'Alguém' && !apelido) apelido = n; jogadoresProntos = true; avisarConvites(); avisarPedidos(); marcarOnde(); abrirConvite(); });
+  ouvir('play', o => { partidas = o; const n = eu && txt(o[eu]?.nick, 24); if (n && n !== 'Alguém' && !apelido) apelido = n; jogadoresProntos = true; receberVendas(); avisarConvites(); avisarPedidos(); marcarOnde(); abrirConvite(); });
   if (noClaude && eu && podeGravar) try {
     const s = await db.collection('data/users/' + eu).get();
     s.docs.forEach(d => { const r = d.data(); if (typeof r?.code === 'string' && (r.at || 0) > (rascunhos[d.id]?.at || 0) && atual?.id !== d.id) rascunhos[d.id] = { ...r, id: d.id }; });
@@ -541,7 +559,7 @@ function atualizarListas() {
   trocar($('grade'), l.map(g => { const k = n(g.key); return `<a class="cartao" href="#jogo-${g.id}">${fotoHtml(g)}<strong>${esc(g.title)}</strong>${precoHtml(g)}${g.so ? '<span class="miudo so">Só para amigos</span>' : ''}<span class="miudo">por ${nomeHtml(g.nick, g.uid)}</span><span class="miudo">${plural(k.likes, 'curtida', 'curtidas')}, ${plural(k.plays, 'partida', 'partidas')}</span></a>`; }).join('')
     || '<div class="vazio"><p>Nenhum jogo com esse nome. Que tal criar?</p></div>');
 
-  const meusPub = new Map((eu && estantes[eu]?.items || []).map(g => [g.id, g])), pub = { has: id => meusPub.has(id) }, para = id => (meusPub.get(id)?.so ? 'Só para amigos' : 'Online para todos') + (precoValido(meusPub.get(id)?.preco) ? `, por ${meusPub.get(id).preco} de ouro` : '');
+  const meusPub = new Map((eu && estantes[eu]?.items || []).map(g => [g.id, g])), pub = { has: id => meusPub.has(id) }, para = id => (meusPub.get(id)?.so ? 'Só para amigos' : 'Online para todos') + (precoValido(meusPub.get(id)?.preco) ? `, por ${meusPub.get(id).preco} de ouro` : '') + (comprasDe(id).length ? '. ' + plural(comprasDe(id).length, 'venda', 'vendas') : '');
   const botoes = id => `<button class="cheio" data-editar="${esc(id)}">Editar jogo</button><button data-dados="${esc(id)}">Nome e capa</button>`;
   const meus = Object.values(rascunhos).sort((a, b) => (b.at || 0) - (a.at || 0));
   // Publicados em outro aparelho e sem rascunho aqui.
