@@ -1363,4 +1363,5 @@ $('ideia').value = lembrar('ideia', ''); $('ideia').oninput = () => guardar('ide
 }
 rotear();
 conectar().finally(() => { conectando = conectando && !!db; desenharAmigos(); });
+window.gamepartyPronto = true; // index.html confere
 }

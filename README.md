@@ -88,3 +88,7 @@ Abra o site, veja em **Meus jogos** o
 "Seu número nesta festa" e, no Firestore, crie a coleção `donos` com um documento cujo ID é esse
 número. O botão **Tirar da festa** passa a aparecer nos jogos dos outros. O número vale para aquele
 navegador: limpar os dados do site cria outro.
+
+## Antes de cada commit
+
+Rode `sh versoes.sh`: marca a versão dos arquivos no `index.html`, para ninguém ficar com metade do site antiga.

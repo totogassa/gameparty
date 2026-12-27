@@ -6,8 +6,8 @@
 <meta name="claude:search" content="Gameparty é uma plataforma para criar e jogar jogos 2D no navegador. A pessoa descreve um jogo para o Claude criar ou programa em JavaScript no estúdio, testa, publica e joga os jogos dos outros, com curtidas, recordes, amigos, salas online e tela cheia. Inclui o Comila, jogo 3D de macacos contra um gorila. Visual de festa com bandeirinhas e um fliperama. Parecido com um estúdio de jogos, arcade, game maker ou Scratch.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="codemirror/codemirror.css">
-<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="codemirror/codemirror.css?v=eb494ea9">
+<link rel="stylesheet" href="estilo.css?v=492213ea">
 </head>
 <body>
 <header id="topo">
@@ -139,19 +139,21 @@
 <div id="recado" role="status"></div>
 <footer>Os jogos criados aqui rodam isolados, sem acesso à sua conta nem à internet.</footer>
 
-<script src="codemirror/codemirror.js"></script>
-<script src="codemirror/javascript.js"></script>
-<script src="codemirror/closebrackets.js"></script>
-<script src="codemirror/matchbrackets.js"></script>
-<script src="motor.js"></script>
-<script src="jogos.js"></script>
-<script src="desenho.js"></script>
-<script src="montar.js"></script>
-<script src="config.js"></script>
-<script src="nuvem.js"></script>
-<script src="assinatura.js"></script>
-<script src="rede.js"></script>
-<script src="mural.js"></script>
-<script src="app.js"></script>
+<script src="codemirror/codemirror.js?v=0644e641"></script>
+<script src="codemirror/javascript.js?v=1311c73c"></script>
+<script src="codemirror/closebrackets.js?v=143c3014"></script>
+<script src="codemirror/matchbrackets.js?v=9d0e5ee4"></script>
+<script src="motor.js?v=55c16658"></script>
+<script src="jogos.js?v=500f0536"></script>
+<script src="desenho.js?v=75edb9c4"></script>
+<script src="montar.js?v=f2b77163"></script>
+<script src="config.js?v=22ca0a83"></script>
+<script src="nuvem.js?v=30973387"></script>
+<script src="assinatura.js?v=b3412d8b"></script>
+<script src="rede.js?v=1e7efa9d"></script>
+<script src="mural.js?v=3d967925"></script>
+<script src="app.js?v=fe5d0383"></script>
+<script id="socorro">/* Se a página não abriu inteira, busca tudo de novo, uma vez só. */
+try { if (!window.gamepartyPronto && !sessionStorage.getItem('gp.socorro')) { sessionStorage.setItem('gp.socorro', '1'); location.replace(location.pathname + '?novo=' + Date.now() + location.hash); } else if (window.gamepartyPronto) sessionStorage.removeItem('gp.socorro'); } catch (_) {}</script>
 </body>
 </html>
